@@ -51,6 +51,8 @@ nav button[aria-current="page"] span { color: var(--soft); }
 nav button .todo { color: #ffdc85; font-weight: 600; }
 nav button[aria-current="page"] .todo { color: var(--warn-ink); }
 
+.side .notice { border-radius: 4px; display: grid; gap: .5rem; justify-items: start; }
+
 main { padding: 2rem clamp(1rem, 3vw, 3rem) 4rem; max-width: 74rem; width: 100%; }
 .stack { display: grid; gap: 1.25rem; align-content: start; }
 .stack > * { min-width: 0; }
@@ -847,6 +849,154 @@ const Docx = (() => {
 })();
 if (typeof module !== "undefined") module.exports = Docx;
 
+// Saves a backup to a folder the user picked, a moment after each change.
+// Rules that keep a bad save from replacing a good one:
+//  - an empty app is never saved;
+//  - each day gets its own file, and importing, restoring or erasing starts another;
+//  - a file this browser didn't create is never overwritten, and no file is ever deleted.
+const Backup = (() => {
+  const NAME = /^Treasurer Report backup (\d{4}-\d{2}-\d{2})(?: \((\d+)\))?\.json$/;
+  const pad = (n) => String(n).padStart(2, "0");
+  const dayOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const fileName = (day, copy = 1) => `Treasurer Report backup ${day}${copy > 1 ? ` (${copy})` : ""}.json`;
+
+  // store: remembers { folder, file, day, savedAt } between visits
+  // pick: asks the user for a folder       text: the backup's contents now
+  // isEmpty: nothing worth saving          isBackup: whether a file's text can be restored
+  // onchange: the status changed           onsaved: this text is safely in the folder
+  function create({ store, pick, text, isEmpty, isBackup, now, onchange, onsaved, delay = 1500 }) {
+    let record = null, kind = "off", timer = null, waiting = false, working = null;
+
+    const show = (next) => { kind = next; onchange(); };
+    const remember = () => store.set(record);
+    const allowed = async () => (await record.folder.queryPermission({ mode: "readwrite" })) === "granted";
+
+    async function exists(folder, name) {
+      try { await folder.getFileHandle(name); return true; } catch (error) {
+        if (error.name === "NotFoundError") return false;
+        throw error;
+      }
+    }
+
+    async function write() {
+      if (isEmpty()) return;
+      if (!(await allowed())) { waiting = true; show("paused"); return; }
+      const { folder } = record, contents = text(), day = dayOf(now());
+      let name = record.day === day ? record.file : null; // Kept here because startNewFile can clear it meanwhile.
+      if (!name) {
+        let copy = 1;
+        while (await exists(folder, fileName(day, copy))) copy++;
+        name = record.file = fileName(day, copy);
+        record.day = day;
+        await remember(); // Before writing, so a failed try is repeated in the same file.
+      }
+      const handle = await folder.getFileHandle(name, { create: true });
+      const out = await handle.createWritable(); // The old contents stay until close() succeeds.
+      try { await out.write(contents); } catch (error) { await out.abort().catch(() => {}); throw error; }
+      await out.close();
+      if ((await (await handle.getFile()).text()) !== contents) throw new Error("The backup file doesn't match what was saved.");
+      record.savedAt = now().toISOString();
+      await remember();
+      onsaved(contents);
+      show("on");
+    }
+
+    // Saves now if there's anything waiting. Only one save runs at a time.
+    async function flush() {
+      clearTimeout(timer);
+      while (working) await working;
+      if (!record || !waiting) return;
+      waiting = false;
+      working = write().catch((error) => {
+        waiting = true;
+        console.warn("Automatic backup failed.", error);
+        show(error.name === "NotFoundError" ? "missing" : "failed");
+      });
+      await working;
+      working = null;
+    }
+
+    function changed() {
+      if (!record) return;
+      waiting = true;
+      clearTimeout(timer);
+      timer = setTimeout(flush, delay);
+      onchange();
+    }
+
+    // Picks up where the last visit left off. `unsaved`: something changed since the last backup.
+    async function start(unsaved) {
+      record = (await store.get()) || null;
+      if (!record) return;
+      if (unsaved) waiting = true;
+      show((await allowed()) ? "on" : "paused");
+      if (kind === "on") await flush();
+    }
+
+    // The newest backup in a folder that can really be opened.
+    async function newest(folder) {
+      const found = [];
+      for await (const item of folder.values()) {
+        const m = item.kind === "file" && NAME.exec(item.name);
+        if (m) found.push({ item, day: m[1], copy: Number(m[2] || 1) });
+      }
+      found.sort((a, b) => (a.day === b.day ? b.copy - a.copy : a.day < b.day ? 1 : -1));
+      for (const { item } of found) {
+        const contents = await (await item.getFile()).text();
+        if (isBackup(contents)) return { name: item.name, text: contents };
+      }
+      return null;
+    }
+
+    // Returns null if the user cancelled, otherwise { found }: a backup already there, or null.
+    async function choose() {
+      let folder;
+      try { folder = await pick(); } catch (error) {
+        if (error.name === "AbortError") return null;
+        throw error;
+      }
+      if ((await folder.requestPermission({ mode: "readwrite" })) !== "granted") return null;
+      const found = await newest(folder);
+      while (working) await working;
+      record = { folder, file: null, day: null, savedAt: null };
+      await remember();
+      waiting = true;
+      show("on");
+      return { found };
+    }
+
+    // Must be called from a click, because the browser may ask the user for permission.
+    async function resume() {
+      if ((await record.folder.requestPermission({ mode: "readwrite" })) !== "granted") { show("paused"); return; }
+      waiting = true;
+      await flush();
+      if (kind === "paused") show("on");
+    }
+
+    async function stop() {
+      clearTimeout(timer);
+      while (working) await working;
+      record = null;
+      waiting = false;
+      await store.clear();
+      show("off");
+    }
+
+    // Leaves the current file as it is; the next save goes to a new one.
+    function startNewFile() {
+      if (!record) return;
+      record.file = null;
+      remember();
+    }
+
+    const status = () => ({ kind, waiting, folder: record?.folder.name, file: record?.file, savedAt: record?.savedAt });
+    return { start, choose, resume, stop, changed, flush, startNewFile, status };
+  }
+
+  return { create, fileName, dayOf };
+})();
+if (typeof module !== "undefined") module.exports = Backup;
+
 // The screens. Numbers come from core.js; this file only shows them and saves changes.
 if (typeof document !== "undefined") (() => {
   const STORE = "treasurer-report", PREFS = "treasurer-report-prefs";
@@ -912,6 +1062,7 @@ if (typeof document !== "undefined") (() => {
       localStorage.setItem(STORE, Core.writeBackup(state));
       prefs.unsaved = true;
       savePrefs();
+      backup.changed();
       return true;
     } catch {
       alert("Your browser couldn't save this change. Its storage may be full or turned off. Save a backup from Setup before closing this page.");
@@ -927,9 +1078,108 @@ if (typeof document !== "undefined") (() => {
   }
   const month = () => prefs.month || defaultMonth();
 
+  // ---- Automatic backup ----
+
+  const canAutoBackUp = "showDirectoryPicker" in window && "indexedDB" in window; // Chrome and Edge
+
+  // The browser can only remember a folder in IndexedDB, so that's all this small database holds.
+  const folderStore = (() => {
+    const run = (mode, action) => new Promise((resolve, reject) => {
+      const opening = indexedDB.open("treasurer-report-backup", 1);
+      opening.onupgradeneeded = () => opening.result.createObjectStore("folder");
+      opening.onerror = () => reject(opening.error);
+      opening.onsuccess = () => {
+        const db = opening.result, work = db.transaction("folder", mode), request = action(work.objectStore("folder"));
+        work.oncomplete = () => { db.close(); resolve(request.result); };
+        work.onerror = work.onabort = () => { db.close(); reject(work.error); };
+      };
+    });
+    return { get: () => run("readonly", (s) => s.get("backup")), set: (r) => run("readwrite", (s) => s.put(r, "backup")), clear: () => run("readwrite", (s) => s.delete("backup")) };
+  })();
+
+  const backup = Backup.create({
+    store: folderStore,
+    pick: () => window.showDirectoryPicker({ id: "treasurer-backup", mode: "readwrite" }),
+    text: () => Core.writeBackup(state),
+    isEmpty: () => isEmpty(),
+    isBackup: (text) => { try { Core.readBackup(text); return true; } catch { return false; } },
+    now: () => new Date(),
+    onchange: () => showBackup(),
+    onsaved: (text) => { if (text === Core.writeBackup(state)) { prefs.unsaved = false; savePrefs(); } },
+  });
+
+  const TROUBLE = {
+    paused: ["Backup is paused", "Your browser needs your permission again to save in the backup folder.", "Allow backup"],
+    missing: ["Backup folder not found", "The backup folder was moved, renamed or deleted, or its drive isn't connected.", "Try again"],
+    failed: ["Backup didn't work", "The last backup couldn't be saved. The disk may be full, or the folder may be read-only.", "Try again"],
+  };
+  const resumeBackup = () => backup.resume().catch(() => showBackup());
+
+  function backupLine() {
+    const { kind, waiting, savedAt } = backup.status();
+    if (TROUBLE[kind]) return [TROUBLE[kind][0], true];
+    if (kind === "on") return [waiting && !isEmpty() ? "Backing up" : savedAt ? `Backed up ${when(savedAt)}` : "Automatic backup is on", false];
+    return prefs.unsaved ? ["Changes not backed up", true] : ["Lines, accounts, backup", false];
+  }
+  function when(iso) {
+    const d = new Date(iso), time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    return Backup.dayOf(d) === today() ? `today at ${time}` : `on ${Core.longDate(Backup.dayOf(d))}`;
+  }
+
+  // Updates only the backup messages, so a save never interrupts typing or an open menu.
+  const backupStatus = h("span"), backupAlert = h("div"), backupBody = h("div", { class: "stack" });
+  function showBackup() {
+    const [text, todo] = backupLine(), { kind } = backup.status();
+    backupStatus.textContent = text;
+    backupStatus.className = todo ? "todo" : "";
+    const trouble = TROUBLE[kind];
+    backupAlert.replaceChildren(...(trouble ? [notice("small", h("p", {}, trouble[1]), button(trouble[2], resumeBackup, "tiny"))] : []));
+    backupBody.replaceChildren(...backupPanel());
+  }
+
+  function backupPanel() {
+    const { kind, folder, savedAt, file } = backup.status();
+    const byHand = h("div", { class: "row" }, button("Save a backup", backUp, canAutoBackUp ? "" : "main"), button("Open a starter or backup file", restore));
+    if (!canAutoBackUp) return [h("p", { class: "lede" }, "Your data is kept only in this browser on this computer. Clearing the browser's data would erase it, so save a backup each month and keep it somewhere safe. In Chrome or Edge, the app can do this for you."), byHand];
+    if (kind === "off") return [
+      h("p", { class: "lede" }, "Your data is kept only in this browser on this computer, so clearing the browser's data would erase it. Choose a folder, and the app will save a backup there after every change."),
+      h("p", { class: "lede" }, "Make a new folder for this inside OneDrive or Google Drive if you use one. Then you'll still have your work if this computer stops working."),
+      h("div", {}, button("Choose a backup folder", chooseFolder, "main")), byHand];
+    const trouble = TROUBLE[kind];
+    return [
+      trouble ? notice("bad", h("strong", {}, `${trouble[0]}. `), trouble[1], h("div", { class: "row" }, button(trouble[2], resumeBackup)))
+        : h("p", { class: "lede" }, `The app saves a backup in your "${folder}" folder after every change. `, savedAt && file ? `The last one was saved ${when(savedAt)}, in "${file}".` : savedAt ? `The last one was saved ${when(savedAt)}.` : "The first one will be saved once you've added something."),
+      h("p", { class: "lede soft" }, "Each day's work gets its own file. You can delete old ones you no longer need."),
+      h("div", { class: "row" }, button("Change the folder", chooseFolder), button("Turn off automatic backup", turnOffBackup)), byHand];
+  }
+
+  async function chooseFolder() {
+    try {
+      const chosen = await backup.choose();
+      if (!chosen) return;
+      const { found } = chosen;
+      if (found && isEmpty() && confirm(`This folder already has a backup, "${found.name}". Open it now?`)) {
+        state = Core.readBackup(found.text);
+        prefs = {};
+        save();
+        go("report");
+        toast(`Opened "${found.name}".`);
+      }
+      await backup.flush();
+      if (backup.status().kind === "on" && !isEmpty()) toast("Automatic backup is on.");
+    } catch (error) {
+      console.warn(error);
+      alert("That folder couldn't be used. Make a new folder inside OneDrive or Documents and choose that one.");
+    }
+  }
+  async function turnOffBackup() {
+    if (!confirm("Turn off automatic backup? The backups already in the folder will stay there.")) return;
+    await backup.stop();
+  }
+
   // ---- Installing ----
 
-  const VERSION = "68d0547";
+  const VERSION = "96f49e2";
   const hosted = location.protocol !== "file:"; // The file version can't be installed.
   const installed = () => matchMedia("(display-mode: standalone)").matches;
   let installPrompt = null; // Set when the browser offers to install the app.
@@ -992,8 +1242,10 @@ if (typeof document !== "undefined") (() => {
         link("categories", "Match categories", unmatched ? `${unmatched} to match` : state.transactions.length ? "All matched" : "After your first import", unmatched > 0),
         link("balances", "Enter balances", balanceStatus, !entered || missed.length > 0),
         link("report", "Report", "Check, print or save"),
-        link("setup", "Setup and backup", prefs.unsaved ? "Changes not backed up" : "Lines, accounts, backup", prefs.unsaved)),
+        h("button", { type: "button", onclick: () => go("setup"), "aria-current": view === "setup" && "page" }, h("strong", {}, "Setup and backup"), backupStatus)),
+      backupAlert,
       ...(installPrompt ? [button("Install the app", install)] : []));
+    showBackup();
   }
 
   function showTransactions(title, list) {
@@ -1010,7 +1262,7 @@ if (typeof document !== "undefined") (() => {
 
   // ---- Report ----
 
-  const isEmpty = () => !state.transactions.length && !Object.keys(state.knownReports).length && !Object.keys(state.balances).length;
+  const isEmpty = () => !state.transactions.length && !Object.keys(state.knownReports).length && !Object.keys(state.balances).length && !state.entries.length;
 
   function reportView() {
     const m = month(), report = Core.buildReport(state, m), sheet = Core.balanceSheet(state, m);
@@ -1041,7 +1293,7 @@ if (typeof document !== "undefined") (() => {
     return out;
   }
 
-  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const today = () => Backup.dayOf(new Date());
 
   function finish(m) {
     Core.finishMonth(state, m, today());
@@ -1206,6 +1458,7 @@ if (typeof document !== "undefined") (() => {
       byMonth.set(t.date.slice(0, 7), m);
     }
     const finish = () => {
+      backup.startNewFile(); // Keeps the backup from before this import.
       const before = state.transactions, columns = state.columns;
       state.transactions = Core.applyImport(before, transactions, incoming.removeMissing);
       state.columns = { signature: incoming.signature, cols: incoming.cols };
@@ -1376,7 +1629,7 @@ if (typeof document !== "undefined") (() => {
 
   // ---- Setup and backup ----
 
-  const backupName = () => { const d = new Date(); return `Treasurer Report backup ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`; };
+  const backupName = () => Backup.fileName(today());
   function backUp() {
     download(backupName(), Core.writeBackup(state), "application/json");
     prefs.unsaved = false;
@@ -1389,10 +1642,12 @@ if (typeof document !== "undefined") (() => {
       try {
         const next = Core.readBackup(await file.text());
         if (!isEmpty() && !confirm(`Replace everything in the app with "${file.name}"? What's here now will be gone unless you've backed it up.`)) return;
+        backup.startNewFile(); // Keeps the backup of what was here before.
         state = next;
         damaged = null;
+        prefs = {};
         if (!save()) return;
-        prefs = { unsaved: false };
+        if (backup.status().kind === "off") prefs.unsaved = false;
         savePrefs();
         toast(`Opened "${file.name}".`);
         go("report");
@@ -1477,16 +1732,15 @@ if (typeof document !== "undefined") (() => {
   function setupView() {
     return [
       h("h2", {}, "Setup and backup"),
-      h("div", { class: "panel stack" }, h("h3", {}, "Backup"),
-        h("p", { class: "lede" }, "Your data is kept only in this browser on this computer. Clearing the browser's data would erase it, so save a backup each month and keep it somewhere safe."),
-        h("div", { class: "row" }, button("Save a backup", backUp, "main"), button("Open a starter or backup file", restore))),
+      h("div", { class: "panel stack" }, h("h3", {}, "Backup"), backupBody),
       installPanel(),
       h("div", { class: "panel" }, h("label", { class: "field" }, "Church name, as printed on the report", h("input", { type: "text", value: state.churchName, onchange: (e) => { state.churchName = e.target.value.trim(); save(); } }))),
       ...Core.SECTIONS.map((s) => fold(`Report lines: ${SECTION_NAMES[s]}`, listEditor(state.lines, s, lineBlocked))),
       fold("Balance sheet accounts", listEditor(state.accounts, null, accountBlocked)),
       entriesPanel(),
       h("div", {}, button("Erase everything", () => {
-        if (!confirm("Erase all transactions, matches and balances from this browser? This can't be undone. Save a backup first if you might need them.")) return;
+        if (!confirm("Erase all transactions, matches and balances from this browser? This can't be undone. Backups you've already saved will be kept.")) return;
+        backup.startNewFile();
         localStorage.removeItem(STORE); localStorage.removeItem(PREFS);
         load(); go("report");
       }, "danger")),
@@ -1501,6 +1755,10 @@ if (typeof document !== "undefined") (() => {
   load();
   setUpInstall();
   draw();
+  const wasDamaged = damaged !== null; // Then the next backup goes in a new file, keeping the last good one.
+  if (canAutoBackUp) backup.start(prefs.unsaved && !wasDamaged).then(() => wasDamaged && backup.startNewFile()).catch((error) => console.warn("Automatic backup couldn't start.", error));
+  // Save straight away if the app is being closed or switched away from.
+  document.addEventListener("visibilitychange", () => { if (document.hidden) backup.flush(); });
   if (damaged) {
     alert("The saved data in this browser couldn't be read. A copy will be saved to your downloads now. Open your latest backup to carry on.");
     download("Treasurer Report damaged data.json", damaged, "application/json");
