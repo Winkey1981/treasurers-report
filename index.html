@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex">
+<title>Treasurer's Report</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23234a6d'/%3E%3Cpath d='M8 9h16M8 15h16M8 21h9' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+<style>:root {
+  --desk: #dbe3ea;
+  --paper: #ffffff;
+  --ledger: #edf5ef;
+  --ink: #18242f;
+  --soft: #4b5b69;
+  --rule: #b4c1cc;
+  --blue: #234a6d;
+  --blue-deep: #17344e;
+  --warn: #fff0c9;
+  --warn-ink: #5e4100;
+  --bad: #9b2318;
+  --good: #1f6240;
+}
+* { box-sizing: border-box; }
+html { font-size: 17px; }
+body { margin: 0; background: var(--desk); color: var(--ink); font-family: "Segoe UI Variable Text", "Segoe UI", -apple-system, "Helvetica Neue", sans-serif; line-height: 1.5; }
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 1.6rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.01em; }
+h3 { font-size: 1.1rem; line-height: 1.3; font-weight: 650; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #e09a1a; outline-offset: 2px; }
+
+.shell { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100vh; }
+.side { background: var(--blue); color: #fff; padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 1.5rem; }
+.side-in { position: sticky; top: 1.5rem; display: grid; gap: 1.5rem; }
+.side h1 { font-size: 1.15rem; line-height: 1.3; font-weight: 650; padding: 0 .75rem; }
+.month { padding: 0 .75rem; display: grid; gap: .35rem; }
+.month div { display: flex; gap: .5rem; }
+.month select { background: #fff; color: var(--ink); min-width: 0; }
+.month select:first-child { flex: 1; }
+nav { display: grid; gap: .25rem; }
+nav button { text-align: left; background: none; border: 0; color: #fff; padding: .6rem .75rem; border-radius: 6px; display: grid; }
+nav button strong { font-weight: 600; font-size: 1.05rem; }
+nav button span { font-size: .85rem; color: #d3e0eb; }
+nav button:hover { background: var(--blue-deep); }
+nav button[aria-current="page"] { background: #fff; color: var(--ink); }
+nav button[aria-current="page"] span { color: var(--soft); }
+nav button .todo { color: #ffdc85; font-weight: 600; }
+nav button[aria-current="page"] .todo { color: var(--warn-ink); }
+
+main { padding: 2rem clamp(1rem, 3vw, 3rem) 4rem; max-width: 74rem; width: 100%; }
+.stack { display: grid; gap: 1.25rem; align-content: start; }
+.stack > * { min-width: 0; }
+.head { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; align-items: center; justify-content: space-between; }
+.row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.lede { max-width: 42rem; }
+.soft { color: var(--soft); }
+.small { font-size: .9rem; }
+
+.btn { background: #fff; border: 1px solid var(--blue); color: var(--blue-deep); border-radius: 6px; padding: .5rem 1rem; font-weight: 600; min-height: 2.75rem; }
+.btn:hover { background: #eef4f9; }
+.btn.main { background: var(--blue); color: #fff; }
+.btn.main:hover { background: var(--blue-deep); }
+.btn.danger { border-color: var(--bad); color: var(--bad); }
+.btn.tiny { padding: .15rem .6rem; min-height: 2rem; font-size: .9rem; font-weight: 500; border-color: var(--rule); }
+.btn:disabled { opacity: .45; cursor: default; }
+.link { background: none; border: 0; padding: 0; color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+
+input[type="text"], select { border: 1px solid #7b8b99; border-radius: 5px; padding: .4rem .6rem; background: #fff; min-height: 2.5rem; max-width: 100%; }
+label.field { display: grid; gap: .25rem; font-weight: 600; }
+label.field > * { font-weight: 400; }
+label.field select { max-width: 24rem; }
+input.bad { border-color: var(--bad); outline-color: var(--bad); }
+
+.panel { background: var(--paper); padding: 1.25rem 1.5rem; border-radius: 4px; }
+.notice { background: var(--warn); color: var(--warn-ink); padding: .8rem 1.1rem; border-left: 5px solid #d99a16; }
+.notice ul { margin: .25rem 0 0; padding-left: 1.2rem; }
+.notice.good { background: #dff0e5; color: #143f29; border-color: var(--good); }
+.notice.bad { background: #fbe3df; color: #6d140b; border-color: var(--bad); }
+
+.scroll { overflow-x: auto; }
+table.data { border-collapse: collapse; width: 100%; }
+.data th { text-align: left; font-weight: 600; font-size: .9rem; color: var(--soft); border-bottom: 2px solid var(--rule); padding: .4rem .6rem; vertical-align: bottom; }
+.data td { padding: .5rem .6rem; border-bottom: 1px solid #dde4ea; vertical-align: middle; }
+.data .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.matches select { width: 17rem; }
+.data tr.todo td { background: #fff8e4; }
+.drop { border: 2px dashed #6f8597; background: #f3f7fa; border-radius: 8px; padding: 2rem; text-align: center; display: grid; gap: .75rem; justify-items: center; }
+.drop.over { background: #ddebf6; border-color: var(--blue); }
+.columns-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }
+ol.steps { margin: 0; padding-left: 1.4rem; display: grid; gap: .4rem; max-width: 42rem; }
+
+/* The report itself: the same Arial layout as the printed page, on ledger-striped paper. */
+.paper { background: var(--paper); padding: 2.5rem clamp(1rem, 4vw, 3rem); font-family: Arial, Helvetica, sans-serif; overflow-x: auto; box-shadow: 0 1px 0 #a9b7c3, 0 12px 30px -18px #18242f; }
+.sheet { border-collapse: collapse; width: 100%; min-width: 46rem; line-height: 1.25; font-size: .95rem; }
+.sheet caption { font-weight: 700; padding-bottom: 1rem; line-height: 1.45; }
+.sheet th, .sheet td { padding: .24rem .4rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sheet th { font-weight: 700; text-align: center; }
+.sheet tbody th { text-align: left; font-weight: 400; }
+.sheet tbody tr:nth-child(even) { background: var(--ledger); }
+.sheet .bold > * { font-weight: 700; }
+.sheet .entity th { text-align: center; }
+.sheet .total td, .sheet .net td { border-top: 1px solid var(--ink); }
+.sheet .last-year { padding-left: 1.4rem; }
+.sheet .l1 th { padding-left: 1rem; }
+.sheet .l2 th { padding-left: 2rem; }
+.sheet .l3 th { padding-left: 3rem; }
+.sheet .blank td { height: 1.2rem; }
+.sheet button { font: inherit; background: none; border: 0; padding: 0; color: inherit; border-bottom: 1px dotted #7f909e; }
+.sheet button:hover { color: var(--blue); border-bottom-style: solid; }
+.balance { max-width: 38rem; min-width: 24rem; margin: 3rem auto 0; }
+.sheet.balance th, .sheet.balance td { font-weight: 700; }
+.draft { color: var(--bad); font-weight: 700; text-align: center; padding-bottom: .5rem; }
+
+dialog { border: 0; border-radius: 8px; padding: 1.5rem; width: min(56rem, 94vw); max-height: 86vh; color: var(--ink); }
+dialog::backdrop { background: #18242f99; }
+.toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: .75rem 1.25rem; border-radius: 6px; max-width: 90vw; z-index: 5; }
+.toast:empty { display: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 820px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .side { padding: 1rem; }
+  .side-in { position: static; gap: 1rem; }
+  nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@page { size: letter; margin: .5in; }
+@media print {
+  html, body { background: #fff; font-size: 10.5pt; }
+  .side, .no-print, .toast, dialog { display: none !important; }
+  .shell { display: block; }
+  main { padding: 0; max-width: none; }
+  .stack { display: block; }
+  .paper { padding: 0; box-shadow: none; overflow: visible; color: #000; }
+  .sheet { min-width: 0; font-size: 10.5pt; line-height: 1.12; }
+  .sheet caption { padding-bottom: 4pt; }
+  .sheet th, .sheet td { padding-top: .5pt; padding-bottom: .5pt; }
+  .sheet tbody tr:nth-child(even) { background: none; }
+  .sheet button { border: 0; }
+  .sheet .blank td { height: 10pt; }
+  .sheet tr { break-inside: avoid; }
+  .sheet .new-page { break-before: page; }
+  .balance { min-width: 0; margin-top: 28pt; break-inside: avoid; }
+  .balance th, .balance td { padding-top: 2pt; padding-bottom: 2pt; }
+}
+</style>
+</head>
+<body>
+<noscript>This app needs JavaScript turned on in your browser.</noscript>
+<div id="app"></div>
+<script>// The layout a new user starts with. This file ships in the public app, so it holds
+// no church name, bank names or amounts. Those live in the private starter file in data/.
+const DefaultLayout = (() => {
+  // [id, section, label, level, is a heading]
+  const lines = [
+    ["ci-collections", "church-income", "Collections", 1, false],
+    ["ci-project-fund", "church-income", "Project Fund", 1, false],
+    ["ci-investments", "church-income", "Investments", 1, false],
+    ["ci-credit-card-rewards", "church-income", "Credit Card Rewards", 1, false],
+    ["ci-transfer-from-investments", "church-income", "Transfer from Investments", 1, false],
+    ["ce-acct-tax-prep", "church-expense", "Acct/Tax Prep", 1, false],
+    ["ce-advertising", "church-expense", "Advertising", 1, false],
+    ["ce-bank-fees-charges", "church-expense", "Bank Fees/Charges", 1, false],
+    ["ce-care-gifts", "church-expense", "Care/Gifts", 1, false],
+    ["ce-clerk-office", "church-expense", "Clerk Office", 1, true],
+    ["ce-clerk-office-salary", "church-expense", "Salary", 2, false],
+    ["ce-clerk-office-supplies", "church-expense", "Supplies", 2, false],
+    ["ce-clerk-office-other", "church-expense", "Other", 2, false],
+    ["ce-cs-publishing-society", "church-expense", "CS Publishing Society", 1, false],
+    ["ce-dues-subscriptions", "church-expense", "Dues/Subscriptions", 1, false],
+    ["ce-fl-comm-on-publication", "church-expense", "FL Comm. On Publication", 1, false],
+    ["ce-house-and-grounds", "church-expense", "House and Grounds", 1, true],
+    ["ce-house-and-grounds-cleaning", "church-expense", "Cleaning", 2, false],
+    ["ce-house-and-grounds-electrical-maintenance", "church-expense", "Electrical Maintenance", 2, false],
+    ["ce-house-and-grounds-general-maintenance", "church-expense", "General Maintenance", 2, false],
+    ["ce-house-and-grounds-lawn-care", "church-expense", "Lawn Care", 2, false],
+    ["ce-house-and-grounds-pest-control", "church-expense", "Pest Control", 2, false],
+    ["ce-house-and-grounds-plumbing", "church-expense", "Plumbing", 2, false],
+    ["ce-house-and-grounds-renovation", "church-expense", "Renovation", 2, false],
+    ["ce-house-and-grounds-repairs-general", "church-expense", "Repairs--General", 2, false],
+    ["ce-house-and-grounds-supplies", "church-expense", "Supplies", 2, false],
+    ["ce-house-and-grounds-utilities-electric", "church-expense", "Utilities—Electric", 2, false],
+    ["ce-house-and-grounds-utilities-phone-internet-zoom", "church-expense", "Utilities—Phone/Internet/Zoom", 2, false],
+    ["ce-house-and-grounds-utilities-water-sewer", "church-expense", "Utilities—Water/Sewer", 2, false],
+    ["ce-house-and-grounds-other", "church-expense", "Other", 2, false],
+    ["ce-insurance", "church-expense", "Insurance", 1, false],
+    ["ce-lecture-committee", "church-expense", "Lecture Committee", 1, false],
+    ["ce-platform", "church-expense", "Platform", 1, true],
+    ["ce-platform-readers", "church-expense", "Readers", 2, false],
+    ["ce-platform-musicians", "church-expense", "Musicians", 2, false],
+    ["ce-platform-soloists", "church-expense", "Soloists", 2, false],
+    ["ce-platform-other", "church-expense", "Other", 2, false],
+    ["ce-sunday-school", "church-expense", "Sunday School", 1, false],
+    ["ce-taxes-county", "church-expense", "Taxes—County", 1, false],
+    ["ri-reading-room-sales", "rr-income", "Reading Room Sales", 1, false],
+    ["re-advertising", "rr-expense", "Advertising", 1, false],
+    ["re-dues-subscriptions", "rr-expense", "Dues/Subscriptions", 1, false],
+    ["re-reading-room-purchases", "rr-expense", "Reading Room Purchases", 1, false],
+    ["re-square-fees", "rr-expense", "Square Fees", 1, false],
+  ].map(([id, section, label, level, heading]) => ({ id, section, label, level, heading }));
+
+  const accounts = [
+    { id: "checking", label: "Checking Account", level: 1, heading: false },
+    { id: "savings", label: "Savings Account", level: 1, heading: false },
+    { id: "investments", label: "Investments", level: 1, heading: false },
+  ];
+
+  return { lines, accounts };
+})();
+if (typeof module !== "undefined") module.exports = DefaultLayout;
+
+// Everything that decides a number: reading the export, matching categories, adding up.
+// No screen code here, so all of it can be tested with `node --test`.
+// Money is always whole cents. Dates are "YYYY-MM-DD" text and months "YYYY-MM".
+const Core = (() => {
+  const Layout = typeof DefaultLayout !== "undefined" ? DefaultLayout : require("./default-layout.js");
+
+  const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const SHORT = ["Jan.", "Feb.", "Mar.", "Apr.", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."];
+  const SECTIONS = ["church-income", "church-expense", "rr-income", "rr-expense"];
+  const LEAVE_OFF = "leave-off";
+  const VERSION = 1;
+
+  const pad = (n) => String(n).padStart(2, "0");
+  const daysIn = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const monthName = (month) => `${MONTHS[+month.slice(5) - 1]} ${month.slice(0, 4)}`;
+  const dayName = (date) => `${MONTHS[+date.slice(5, 7) - 1]} ${+date.slice(8)}`;
+  const nextMonth = (month) => {
+    const [y, m] = month.split("-").map(Number);
+    return m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`;
+  };
+
+  function money(cents) {
+    const [whole, part] = (Math.abs(cents) / 100).toFixed(2).split(".");
+    return `${cents < 0 ? "-" : ""}$${whole.replace(/\B(?=(\d{3})+$)/g, ",")}.${part}`;
+  }
+
+  // ---- Reading a CSV file ----
+
+  function parseCsv(text) {
+    text = text.replace(/^\uFEFF/, "");
+    const firstLine = text.split(/\r?\n/).find((l) => l.trim()) || "";
+    const count = (d) => firstLine.split(d).length;
+    const delimiter = [",", ";", "\t"].reduce((a, b) => (count(b) > count(a) ? b : a));
+    const rows = [];
+    let row = [], cell = "", quoted = false;
+    const endRow = () => { row.push(cell); rows.push(row); row = []; cell = ""; };
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (quoted) {
+        if (ch !== '"') cell += ch;
+        else if (text[i + 1] === '"') { cell += '"'; i++; }
+        else quoted = false;
+      } else if (ch === '"' && cell === "") quoted = true;
+      else if (ch === delimiter) { row.push(cell); cell = ""; }
+      else if (ch === "\n") endRow();
+      else if (ch !== "\r") cell += ch;
+    }
+    if (cell !== "" || row.length) endRow();
+    return rows;
+  }
+
+  function parseMoney(text) {
+    let s = String(text ?? "").trim().replace(/[−–]/g, "-");
+    let negative = false;
+    if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1); }
+    s = s.replace(/[$,\s]/g, "");
+    const m = /^([+-]?)(\d*)(?:\.(\d{0,2}))?$/.exec(s);
+    if (!m || (!m[2] && !m[3])) return null;
+    const cents = Number(m[2] || 0) * 100 + Number((m[3] || "").padEnd(2, "0"));
+    if (!cents) return 0;
+    return negative !== (m[1] === "-") ? -cents : cents;
+  }
+
+  function parseDate(text) {
+    const s = String(text ?? "").trim();
+    let y, m, d, x;
+    const named = (name) => MONTHS.findIndex((n) => name.length >= 3 && n.toLowerCase().startsWith(name.toLowerCase().slice(0, 3))) + 1;
+    if ((x = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/.exec(s))) [y, m, d] = [+x[1], +x[2], +x[3]];
+    else if ((x = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})(?: .*)?$/.exec(s))) [m, d, y] = [+x[1], +x[2], +x[3]];
+    else if ((x = /^([A-Za-z]+)\.? (\d{1,2}),? (\d{4})$/.exec(s))) [m, d, y] = [named(x[1]), +x[2], +x[3]];
+    else if ((x = /^(\d{1,2})[ -]([A-Za-z]+)\.?[ -](\d{4})$/.exec(s))) [d, m, y] = [+x[1], named(x[2]), +x[3]];
+    else return null;
+    if (y < 100) y += 2000;
+    if (m < 1 || m > 12 || d < 1 || d > daysIn(y, m)) return null;
+    return `${y}-${pad(m)}-${pad(d)}`;
+  }
+
+  const COLUMN_NAMES = {
+    date: ["date", "postedon", "posteddate", "transactiondate", "dateposted"],
+    amount: ["amount", "amountusd", "transactionamount"],
+    category: ["category", "categoryname"],
+    account: ["account", "accountname"],
+    tags: ["tags", "tag"],
+    payee: ["payee", "merchant", "payeename", "name", "description"],
+    notes: ["notes", "note", "memo"],
+    status: ["state", "status"],
+  };
+
+  function guessColumns(header) {
+    const names = header.map((h) => h.toLowerCase().replace(/[^a-z]/g, ""));
+    const found = {};
+    for (const [field, options] of Object.entries(COLUMN_NAMES)) {
+      const hit = options.find((o) => names.includes(o));
+      found[field] = hit ? names.indexOf(hit) : -1;
+    }
+    return found;
+  }
+
+  // The heading row is the one, near the top, with the most names we recognise.
+  function findHeader(rows) {
+    let best = 0, score = -1;
+    rows.slice(0, 15).forEach((row, i) => {
+      const n = Object.values(guessColumns(row)).filter((c) => c >= 0).length;
+      if (n > score) { best = i; score = n; }
+    });
+    return best;
+  }
+
+  const isSplitName = (category) => /^\W*(split|multiple categories)/i.test(category);
+
+  function readTransactions(rows, headerAt, cols) {
+    const problems = [];
+    const read = [];
+    let last = null;
+    for (let i = headerAt + 1; i < rows.length; i++) {
+      const cells = rows[i];
+      if (!cells.some((c) => c.trim())) continue;
+      const get = (field) => (cols[field] >= 0 ? (cells[cols[field]] ?? "").trim() : "");
+      const problem = (reason) => problems.push({ row: i + 1, reason, text: cells.filter((c) => c.trim()).join(", ") });
+      const rawDate = get("date"), rawAmount = get("amount");
+      const cents = rawAmount === "" ? null : parseMoney(rawAmount);
+      const t = { date: parseDate(rawDate), payee: get("payee"), category: get("category"), account: get("account"), tags: get("tags"), notes: get("notes"), cents, pending: /pending/i.test(get("status")) };
+
+      if (rawDate && !t.date) { problem(`The date "${rawDate}" can't be read.`); last = null; continue; }
+      if (!t.date) {
+        if (!last) { problem("There is no date."); continue; }
+        if (!t.category) { problem("There is no date or category. It may be a total line."); continue; }
+        if (cents === null) { problem(rawAmount ? `The amount "${rawAmount}" can't be read.` : "There is no amount."); continue; }
+        for (const field of ["date", "payee", "account", "tags"]) if (!t[field]) t[field] = last.t[field];
+        t.pending = last.t.pending;
+        last.parts.push(t);
+        continue;
+      }
+      // A split's total may have a blank amount; its parts still count.
+      if (cents === null && (rawAmount || !isSplitName(t.category))) {
+        problem(rawAmount ? `The amount "${rawAmount}" can't be read.` : "There is no amount.");
+        last = null;
+        continue;
+      }
+      t.cents = cents ?? 0;
+      last = { t, parts: [], row: i + 1, problem };
+      read.push(last);
+    }
+    return { transactions: settleSplits(read), problems: problems.sort((a, b) => a.row - b.row) };
+  }
+
+  // A split can appear as a total followed by its parts. Count the parts or the total, never both.
+  function settleSplits(read) {
+    const out = [];
+    const sum = (list) => list.reduce((s, t) => s + t.cents, 0);
+    const keepTotal = ({ t }) => out.push({ ...t, category: `Split to fix: ${t.payee || "no payee"}, ${t.date}, ${money(t.cents)}` });
+
+    // How many of the rows after `at` add up exactly to it, sharing its date, account and payee.
+    const partsBelow = (at) => {
+      const { t } = read[at];
+      let total = 0;
+      for (let j = at + 1; j < read.length; j++) {
+        const p = read[j].t;
+        if (p.date !== t.date || (p.account && p.account !== t.account) || (p.payee && p.payee !== t.payee)) return 0;
+        total += p.cents;
+        if (j - at >= 2 && total === t.cents) return j - at;
+      }
+      return 0;
+    };
+
+    for (let i = 0; i < read.length; i++) {
+      const item = read[i];
+      const { t, parts } = item;
+      if (parts.length) {
+        if (t.cents === 0 || sum(parts) === t.cents) out.push(...parts);
+        else {
+          item.problem(`This split is ${money(t.cents)}, but its parts add up to ${money(sum(parts))}. The total is kept and the parts are not counted.`);
+          keepTotal(item);
+        }
+      } else if (isSplitName(t.category)) {
+        const n = t.cents ? partsBelow(i) : 0;
+        for (let j = i + 1; j <= i + n; j++) {
+          const p = read[j].t;
+          out.push({ ...p, account: p.account || t.account, payee: p.payee || t.payee });
+        }
+        if (!n) {
+          item.problem('This split came without its parts. In Simplifi, turn on "Show split transactions" and export again.');
+          keepTotal(item);
+        }
+        i += n;
+      } else {
+        if (t.cents && partsBelow(i)) item.problem("This row equals the rows just below it, so the money may be counted twice. Check it in Simplifi.");
+        out.push(t);
+      }
+    }
+    return out;
+  }
+
+  // ---- Combining an import with what is already saved ----
+
+  function span(transactions) {
+    const dates = transactions.map((t) => t.date).sort();
+    return [dates[0], dates[dates.length - 1]];
+  }
+
+  function planImport(saved, file) {
+    const [from, to] = span(file);
+    const accounts = new Set(file.map((t) => t.account).filter(Boolean));
+    const inDates = saved.filter((t) => t.date >= from && t.date <= to);
+    const missing = new Map();
+    for (const t of inDates) {
+      if (accounts.size && t.account && !accounts.has(t.account)) missing.set(t.account, (missing.get(t.account) || 0) + 1);
+    }
+    const missingAccounts = [...missing].map(([account, count]) => ({ account, count }));
+    const stays = missingAccounts.reduce((n, a) => n + a.count, 0);
+    return { from, to, replaced: inDates.length - stays, kept: saved.length - inDates.length, missingAccounts };
+  }
+
+  function applyImport(saved, file, removeMissingAccounts) {
+    const { from, to, missingAccounts } = planImport(saved, file);
+    const missing = new Set(missingAccounts.map((a) => a.account));
+    const keep = saved.filter((t) => t.date < from || t.date > to || (!removeMissingAccounts && missing.has(t.account)));
+    return [...keep, ...file].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  }
+
+  // ---- Matching categories to report lines ----
+
+  const splitOf = (t, splitBy) => (splitBy === "category" ? "" : t[splitBy] || "");
+  const keyOf = (t, splitBy) => `${t.category} | ${splitOf(t, splitBy)}`.toLowerCase();
+
+  // The line id, LEAVE_OFF, or null when the money has nowhere to go yet.
+  function lineFor(state, t, lineIds) {
+    const match = (state.matches[state.splitBy] || {})[keyOf(t, state.splitBy)];
+    return match === LEAVE_OFF || lineIds.has(match) ? match : null;
+  }
+
+  const lineIdsOf = (state) => new Set(state.lines.filter((l) => !l.heading).map((l) => l.id));
+
+  function groups(state) {
+    const lineIds = lineIdsOf(state);
+    const found = new Map();
+    for (const t of state.transactions) {
+      const key = keyOf(t, state.splitBy);
+      let g = found.get(key);
+      if (!g) found.set(key, (g = { key, category: t.category, split: splitOf(t, state.splitBy), splitBy: state.splitBy, count: 0, cents: 0, match: lineFor(state, t, lineIds), transactions: [] }));
+      g.count++;
+      g.cents += t.cents;
+      g.transactions.push(t);
+    }
+    return [...found.values()].sort((a, b) => a.key.localeCompare(b.key));
+  }
+
+  // A line's name with its heading, since several headings have a "Supplies" or "Other".
+  function fullName(lines, id) {
+    let heading = "";
+    for (const l of lines) {
+      if (l.level === 1) heading = l.heading ? `${l.label}: ` : "";
+      if (l.id === id) return l.level === 2 ? heading + l.label : l.label;
+    }
+    return "";
+  }
+
+  function setMatch(state, key, value) {
+    const matches = (state.matches[state.splitBy] ||= {});
+    if (value) matches[key] = value;
+    else delete matches[key];
+  }
+
+  // A likely line for a category, or null when it isn't clear-cut. The user confirms it.
+  function suggest(group, lines) {
+    const plain = (s) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
+    const names = group.category.split(":").map((s) => s.trim());
+    const leaf = plain(names[names.length - 1]);
+    const above = names.length > 1 ? plain(names[names.length - 2]) : "";
+    if (!leaf) return null;
+
+    let heading = "", hits = [];
+    for (const l of lines) {
+      if (l.level === 1) heading = l.heading ? plain(l.label) : "";
+      if (!l.heading && plain(l.label) === leaf) hits.push({ l, heading: l.level === 2 ? heading : "" });
+    }
+    const narrow = (test) => { const some = hits.filter(test); if (some.length) hits = some; };
+    if (above) narrow((h) => h.heading === above);
+    const isRR = (s) => /reading ?room|book ?store|\brr\b/i.test(s || "");
+    if (isRR(group.split) || isRR(names.slice(0, -1).join(" "))) narrow((h) => h.l.section.startsWith("rr"));
+    else if (group.splitBy && group.splitBy !== "category") narrow((h) => h.l.section.startsWith("church"));
+    if (hits.length === 1) return hits[0].l.id;
+    if (!hits.length && /^(transfers?|creditcardpayments?)$/.test(leaf)) return LEAVE_OFF;
+    return null;
+  }
+
+  // ---- Adding up the report ----
+
+  // Which columns a month belongs to: [this month, prior, year to date, same month last year, all last year].
+  function columnsFor(month, reportMonth) {
+    const year = reportMonth.slice(0, 4), last = String(+year - 1);
+    const current = month === reportMonth;
+    const prior = month.slice(0, 4) === year && month < reportMonth;
+    return [current, prior, current || prior, month === `${last}-${reportMonth.slice(5)}`, month.slice(0, 4) === last];
+  }
+
+  function columnTitles(month) {
+    const year = +month.slice(0, 4), m = SHORT[+month.slice(5) - 1];
+    return [`${m} ${year}`, `Prior ${year}`, `YTD ${year}`, `${m} ${year - 1}`, `Jan-Dec ${year - 1}`];
+  }
+
+  const zeros = () => [0, 0, 0, 0, 0];
+  const signFor = (line) => (line.section.endsWith("income") ? 1 : -1);
+
+  function lineValues(state, month) {
+    const values = {};
+    for (const l of state.lines) if (!l.heading) values[l.id] = zeros();
+    const add = (id, itemMonth, cents) => columnsFor(itemMonth, month).forEach((yes, i) => { if (yes) values[id][i] += cents; });
+
+    const known = !state.transactions.length && state.knownReports[month];
+    if (known) {
+      for (const [id, [cur, prior, pyMonth, pyYear]] of Object.entries(known)) if (values[id]) values[id] = [cur, prior, cur + prior, pyMonth, pyYear];
+      return { values, source: "known", unmatched: { count: 0, cents: 0 } };
+    }
+
+    const lineIds = lineIdsOf(state);
+    const sign = Object.fromEntries(state.lines.map((l) => [l.id, signFor(l)]));
+    const unmatched = { count: 0, cents: 0 };
+    for (const t of state.transactions) {
+      const itemMonth = t.date.slice(0, 7);
+      const id = lineFor(state, t, lineIds);
+      if (id === LEAVE_OFF) continue;
+      if (id) add(id, itemMonth, sign[id] * t.cents);
+      else if (columnsFor(itemMonth, month).some(Boolean)) { unmatched.count++; unmatched.cents += t.cents; }
+    }
+    for (const e of state.entries) if (values[e.lineId]) add(e.lineId, e.month, e.cents);
+    return { values, source: "transactions", unmatched };
+  }
+
+  function buildReport(state, month) {
+    const { values, source, unmatched } = lineValues(state, month);
+    const total = (section) => state.lines.filter((l) => l.section === section && !l.heading)
+      .reduce((sum, l) => sum.map((v, i) => v + values[l.id][i]), zeros());
+    const minus = (a, b) => a.map((v, i) => v - b[i]);
+    const lines = (section) => state.lines.filter((l) => l.section === section)
+      .map((l) => ({ type: l.heading ? "heading" : "line", label: l.label, level: l.level, lineId: l.id, values: l.heading ? null : values[l.id] }));
+    const [ci, ce, ri, re] = SECTIONS.map(total);
+    const church = minus(ci, ce), rr = minus(ri, re);
+    const row = (type, label, v = null, level = 0) => ({ type, label, level, values: v });
+    const blank = row("blank", "");
+    return {
+      month, source, unmatched, draft: unmatched.count > 0,
+      title: monthName(month), columns: columnTitles(month),
+      rows: [
+        row("entity", "CHURCH"),
+        row("section", "CHURCH INCOME"), ...lines("church-income"), row("total", "TOTAL CHURCH INCOME", ci), blank,
+        row("section", "CHURCH EXPENSES"), ...lines("church-expense"), row("total", "TOTAL CHURCH EXPENSES", ce),
+        row("net", "CHURCH NET INCOME/LOSS", church, 2), blank,
+        { ...row("entity", "READING ROOM"), newPage: true },
+        row("section", "RR INCOME"), ...lines("rr-income"), blank,
+        row("section", "RR EXPENSES"), ...lines("rr-expense"),
+        row("net", "RR NET INCOME/LOSS", rr, 2), blank,
+        row("entity", "CONSOLIDATED"),
+        row("net", "NET INCOME/LOSS", church.map((v, i) => v + rr[i]), 3),
+      ],
+    };
+  }
+
+  // What is behind one figure, signed the way the report shows it.
+  function behind(state, month, lineId, column) {
+    const line = state.lines.find((l) => l.id === lineId);
+    const lineIds = lineIdsOf(state);
+    const inColumn = (m) => columnsFor(m, month)[column];
+    return [
+      ...state.transactions.filter((t) => inColumn(t.date.slice(0, 7)) && lineFor(state, t, lineIds) === lineId).map((t) => ({ ...t, cents: signFor(line) * t.cents })),
+      ...state.entries.filter((e) => e.lineId === lineId && inColumn(e.month)).map((e) => ({ date: e.month, payee: e.note || "Typed in", category: "Typed in Setup", account: "", tags: "", notes: "", cents: e.cents })),
+    ];
+  }
+
+  // Lines where the imported figures differ from a report that was typed by hand.
+  function compareWithKnown(state, month) {
+    const known = state.knownReports[month];
+    if (!known) return [];
+    const { values } = lineValues(state, month);
+    const titles = columnTitles(month);
+    const out = [];
+    for (const l of state.lines) {
+      if (l.heading) continue;
+      const want = known[l.id] || [0, 0, 0, 0];
+      [0, 1, 3, 4].forEach((column, i) => {
+        if (values[l.id][column] !== want[i]) out.push({ lineId: l.id, section: l.section, label: fullName(state.lines, l.id), column, columnTitle: titles[column], imported: values[l.id][column], known: want[i] });
+      });
+    }
+    return out;
+  }
+
+  // Plain-language cautions about the data behind a report.
+  function dataNotes(state, month) {
+    const notes = [];
+    if (!state.transactions.length) return notes;
+    const months = new Set([...state.transactions.map((t) => t.date.slice(0, 7)), ...state.entries.map((e) => e.month)]);
+    const year = +month.slice(0, 4), first = `${year - 1}-01`;
+    const start = [...months].sort()[0];
+    if (!months.has(month)) notes.push(`No transactions for ${monthName(month)} have been imported.`);
+    if (start > first && start <= month) notes.push(`Your transactions start in ${monthName(start)}, so earlier amounts are missing from the ${start.slice(0, 4) === String(year) ? `${year - 1} and ${year}` : year - 1} columns.`);
+    const gaps = [];
+    for (let m = start > first ? start : first; m < month; m = nextMonth(m)) if (!months.has(m)) gaps.push(monthName(m));
+    if (gaps.length > 4) notes.push(`There are no transactions at all for ${gaps.length} months, starting with ${gaps[0]}.`);
+    else if (gaps.length) notes.push(`There are no transactions at all for ${gaps.join(", ")}.`);
+    const latest = span(state.transactions)[1];
+    if (latest.slice(0, 7) === month && +latest.slice(8) < daysIn(year, +month.slice(5)) - 4) {
+      notes.push(`The last transaction is on ${dayName(latest)}. If you exported before the month ended, export and import again.`);
+    }
+    const pending = state.transactions.filter((t) => t.pending && t.date.slice(0, 7) === month).length;
+    if (pending) notes.push(`${pending} of this month's transactions ${pending === 1 ? "is" : "are"} still pending at the bank and may change.`);
+    return notes;
+  }
+
+  function balanceSheet(state, month) {
+    const saved = state.balances[month] || {};
+    const rows = state.accounts.map((a) => ({ ...a, cents: a.heading ? null : saved[a.id] ?? null }));
+    const [y, m] = month.split("-").map(Number);
+    // Accounts that had a balance last time but are blank now were probably missed.
+    const earlier = state.balances[Object.keys(state.balances).filter((x) => x < month).sort().pop()] || {};
+    const missed = rows.filter((r) => r.cents === null && earlier[r.id] != null).map((r) => r.label);
+    return { missed, rows, total: rows.reduce((s, r) => s + (r.cents || 0), 0), entered: rows.some((r) => r.cents !== null), asOf: `${MONTHS[m - 1]} ${daysIn(y, m)}, ${y}` };
+  }
+
+  // ---- Saved data ----
+
+  const copy = (x) => JSON.parse(JSON.stringify(x));
+
+  const newState = () => copy({
+    version: VERSION, churchName: "", lines: Layout.lines, accounts: Layout.accounts, balances: {}, knownReports: {},
+    transactions: [], entries: [], matches: {}, splitBy: "category", columns: null,
+  });
+
+  const writeBackup = (state) => JSON.stringify({ app: "treasurer-report", version: VERSION, state }, null, 1);
+
+  function readBackup(text) {
+    const refuse = () => { throw new Error("This isn't a backup file from this app."); };
+    let file;
+    try { file = JSON.parse(text); } catch { refuse(); }
+    if (!file || file.app !== "treasurer-report" || !file.state) refuse();
+    if (file.version > VERSION) throw new Error("This backup was made by a newer version of the app. Open the newest version and try again.");
+    const s = { ...newState(), ...file.state };
+    const object = (x) => x && typeof x === "object" && !Array.isArray(x);
+    const month = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
+    const row = (l) => object(l) && typeof l.id === "string" && typeof l.label === "string" && (l.level === 1 || l.level === 2);
+    const ok = typeof s.churchName === "string"
+      && Array.isArray(s.lines) && s.lines.every((l) => row(l) && SECTIONS.includes(l.section))
+      && Array.isArray(s.accounts) && s.accounts.every(row)
+      && Array.isArray(s.transactions) && s.transactions.every((t) => object(t) && parseDate(t.date) === t.date && Number.isInteger(t.cents) && ["category", "payee", "account", "tags"].every((f) => typeof t[f] === "string"))
+      && Array.isArray(s.entries) && s.entries.every((e) => object(e) && month(e.month) && Number.isInteger(e.cents))
+      && object(s.balances) && Object.entries(s.balances).every(([m, b]) => month(m) && object(b) && Object.values(b).every(Number.isInteger))
+      && object(s.knownReports) && Object.values(s.knownReports).every((k) => object(k) && Object.values(k).every((v) => Array.isArray(v) && v.length === 4 && v.every(Number.isInteger)))
+      && object(s.matches) && ["category", "tags", "account"].includes(s.splitBy);
+    if (!ok) refuse();
+    return s;
+  }
+
+  return {
+    LEAVE_OFF, SECTIONS, MONTHS, money, monthName, parseCsv, parseMoney, parseDate, guessColumns, findHeader, readTransactions,
+    planImport, applyImport, groups, fullName, setMatch, suggest, buildReport, behind, compareWithKnown, dataNotes, balanceSheet,
+    newState, writeBackup, readBackup,
+  };
+})();
+if (typeof module !== "undefined") module.exports = Core;
+
+// Writes the report as a Word document, using the same page size, column widths and
+// typeface as the original October 2026 report. A .docx is a zip file of XML parts.
+const Docx = (() => {
+  const C = typeof Core !== "undefined" ? Core : require("./core.js");
+
+  const xml = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const INDENT = "  ";
+
+  function cell(text, width, { align = "left", bold = false, span = 1, newPage = false } = {}) {
+    const run = text === "" ? "" : `<w:r><w:rPr>${bold ? "<w:b/>" : ""}</w:rPr><w:t xml:space="preserve">${xml(text)}</w:t></w:r>`;
+    return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ""}<w:vAlign w:val="bottom"/></w:tcPr>`
+      + `<w:p><w:pPr>${newPage ? "<w:pageBreakBefore/>" : ""}<w:jc w:val="${align}"/></w:pPr>${run}</w:p></w:tc>`;
+  }
+  const row = (cells, height = 256) => `<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="${height}" w:hRule="atLeast"/></w:trPr>${cells}</w:tr>`;
+  const table = (widths, rows) => `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a, b) => a + b)}" w:type="dxa"/><w:tblLayout w:type="fixed"/>`
+    + `<w:tblCellMar><w:left w:w="30" w:type="dxa"/><w:right w:w="30" w:type="dxa"/></w:tblCellMar></w:tblPr>`
+    + `<w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${rows.join("")}</w:tbl>`;
+
+  function statement(report, churchName) {
+    const widths = [3630, 1170, 1440, 1440, 180, 1350, 1620];
+    const all = widths.reduce((a, b) => a + b);
+    const centre = (text) => row(cell(text, all, { align: "center", bold: true, span: 7 }), 300);
+    // The report has five figures; the table has a narrow spacer before last year's two.
+    const spaced = (list) => [...list.slice(0, 3), "", ...list.slice(3)];
+    const rows = [centre(churchName), centre("Income and Expense Statement"), centre(report.title)];
+    if (report.draft) rows.push(centre(`DRAFT: ${C.money(report.unmatched.cents)} is not yet on a report line`));
+    const headings = (newPage) => row(cell("", widths[0], { newPage }) + spaced(report.columns).map((t, i) => cell(t, widths[i + 1], { align: "center", bold: true })).join(""), 300);
+    rows.push(headings(false));
+    for (const r of report.rows) {
+      if (r.newPage) rows.push(headings(true));
+      const bold = !["line", "heading"].includes(r.type);
+      const values = r.values ? r.values.map((v) => (r.type === "line" && v === 0 ? "" : C.money(v))) : ["", "", "", "", ""];
+      const label = cell(INDENT.repeat(r.level) + r.label, widths[0], { bold, align: r.type === "entity" ? "center" : "left" });
+      rows.push(row(label + spaced(values).map((v, i) => cell(v, widths[i + 1], { align: "right", bold })).join("")));
+    }
+    return table(widths, rows);
+  }
+
+  function balances(sheet, churchName) {
+    const widths = [5580, 1980, 360];
+    const centre = (text) => row(cell(text, 7920, { align: "center", bold: true, span: 3 }), 300);
+    const line = (label, value) => row(cell(label, widths[0], { bold: true }) + cell(value, widths[1], { align: "right", bold: true }) + cell("", widths[2]), 300);
+    return table(widths, [
+      centre(churchName), centre("Balance Sheet"), centre(`As of ${sheet.asOf}`), line("", ""),
+      ...sheet.rows.map((r) => line(INDENT.repeat(r.level - 1) + r.label, r.cents === null ? "" : C.money(r.cents))),
+      line("", ""), line(INDENT.repeat(3) + "TOTAL", C.money(sheet.total)),
+    ]);
+  }
+
+  // ---- A minimal zip writer (files stored without compression) ----
+
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+    return n >>> 0;
+  });
+  function crc32(bytes) {
+    let c = 0xffffffff;
+    for (const b of bytes) c = crcTable[(c ^ b) & 255] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  const bytesOf = (fields) => fields.flatMap(([value, size]) => Array.from({ length: size }, (_, i) => (value >>> (8 * i)) & 255));
+
+  function zip(files) {
+    const encoder = new TextEncoder();
+    const body = [], directory = [];
+    let offset = 0, directorySize = 0;
+    for (const [name, text] of files) {
+      const n = encoder.encode(name), data = encoder.encode(text), crc = crc32(data);
+      const shared = [[20, 2], [0x0800, 2], [0, 2], [0, 2], [0x21, 2], [crc, 4], [data.length, 4], [data.length, 4], [n.length, 2], [0, 2]];
+      const local = Uint8Array.from(bytesOf([[0x04034b50, 4], ...shared]));
+      const entry = Uint8Array.from(bytesOf([[0x02014b50, 4], [20, 2], ...shared, [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]]));
+      body.push(local, n, data);
+      directory.push(entry, n);
+      offset += local.length + n.length + data.length;
+      directorySize += entry.length + n.length;
+    }
+    const end = Uint8Array.from(bytesOf([[0x06054b50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [directorySize, 4], [offset, 4], [0, 2]]));
+    const chunks = [...body, ...directory, end];
+    const out = new Uint8Array(chunks.reduce((s, c) => s + c.length, 0));
+    let at = 0;
+    for (const c of chunks) { out.set(c, at); at += c.length; }
+    return out;
+  }
+
+  function build(report, sheet, churchName) {
+    const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const gap = "<w:p/><w:p/>";
+    return zip([
+      ["[Content_Types].xml", head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'],
+      ["_rels/.rels", head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+      ["word/_rels/document.xml.rels", head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ["word/styles.xml", head + `<w:styles ${w}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`],
+      ["word/document.xml", head + `<w:document ${w}><w:body>${statement(report, churchName)}${gap}${balances(sheet, churchName)}<w:p/><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`],
+    ]);
+  }
+
+  return { build };
+})();
+if (typeof module !== "undefined") module.exports = Docx;
+
+// The screens. Numbers come from core.js; this file only shows them and saves changes.
+if (typeof document !== "undefined") (() => {
+  const STORE = "treasurer-report", PREFS = "treasurer-report-prefs";
+  const SECTION_NAMES = { "church-income": "Church income", "church-expense": "Church expenses", "rr-income": "Reading Room income", "rr-expense": "Reading Room expenses" };
+  const FIELDS = [["date", "Date"], ["amount", "Amount"], ["category", "Category"], ["payee", "Payee"], ["account", "Account"], ["tags", "Tags"], ["notes", "Notes"], ["status", "Pending or cleared"]];
+  const NEEDED = ["date", "amount", "category"];
+
+  // ---- Small helpers ----
+
+  // Builds an element. Text is always added as text, never as HTML.
+  function h(tag, attrs, ...children) {
+    const el = document.createElement(tag);
+    for (const [name, value] of Object.entries(attrs || {})) {
+      if (value === false || value == null) continue;
+      if (name.startsWith("on")) el.addEventListener(name.slice(2), value);
+      else if (name === "class") el.className = value;
+      else if (name === "value") el.value = value;
+      else el.setAttribute(name, value === true ? "" : value);
+    }
+    el.append(...children.flat(Infinity).filter((c) => c != null && c !== false));
+    return el;
+  }
+  const button = (label, onclick, kind = "", attrs = {}) => h("button", { type: "button", class: `btn ${kind}`, onclick, ...attrs }, label);
+  const plural = (n, one, many = one + "s") => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+  const notice = (kind, ...children) => h("div", { class: `notice ${kind}` }, ...children);
+  const newId = () => "x" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const typed = (cents) => (cents == null ? "" : (cents / 100).toFixed(2));
+
+  const toastBox = h("div", { class: "toast", role: "status" });
+  let toastTimer;
+  function toast(text) {
+    toastBox.textContent = text;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (toastBox.textContent = ""), 5000);
+  }
+
+  function download(name, content, type) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const a = h("a", { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  function pickFile(accept, onfile) {
+    const input = h("input", { type: "file", accept, onchange: () => input.files[0] && onfile(input.files[0]) });
+    input.click();
+  }
+
+  // ---- Saved data ----
+
+  let state = Core.newState(), prefs = {}, damaged = null;
+  function load() {
+    try { prefs = JSON.parse(localStorage.getItem(PREFS)) || {}; } catch { prefs = {}; }
+    const text = localStorage.getItem(STORE);
+    if (!text) { state = Core.newState(); return; }
+    try { state = Core.readBackup(text); } catch { damaged = text; state = Core.newState(); }
+  }
+  function savePrefs() { try { localStorage.setItem(PREFS, JSON.stringify(prefs)); } catch { /* only the chosen month is lost */ } }
+  function save() {
+    try {
+      localStorage.setItem(STORE, Core.writeBackup(state));
+      prefs.unsaved = true;
+      savePrefs();
+      return true;
+    } catch {
+      alert("Your browser couldn't save this change. Its storage may be full or turned off. Save a backup from Setup before closing this page.");
+      return false;
+    }
+  }
+
+  const months = () => state.transactions.map((t) => t.date.slice(0, 7));
+  function defaultMonth() {
+    const latest = [...months(), ...Object.keys(state.balances), ...Object.keys(state.knownReports)].sort().pop();
+    const now = new Date();
+    return latest || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  }
+  const month = () => prefs.month || defaultMonth();
+
+  // ---- Page frame ----
+
+  let view = "report";
+  const side = h("div", { class: "side-in" });
+  const main = h("main", { id: "main", tabindex: "-1" });
+  const modal = h("dialog", { "aria-label": "Transactions" });
+
+  function go(to) { view = to; draw(); window.scrollTo(0, 0); }
+  function draw() { drawSide(); main.replaceChildren(h("div", { class: "stack" }, ...views[view]())); }
+
+  function drawSide() {
+    const m = month(), year = +m.slice(0, 4);
+    const unmatched = Core.groups(state).filter((g) => !g.match).length;
+    const latest = months().sort().pop();
+    const { entered, missed } = Core.balanceSheet(state, m);
+    const balanceStatus = !entered ? `${Core.monthName(m)} needed` : missed.length ? `${missed.length} still blank` : `${Core.monthName(m)} entered`;
+    const years = new Set([year, new Date().getFullYear(), ...months().map((x) => +x.slice(0, 4))]);
+    const pick = (y, mm) => { prefs.month = `${y}-${mm}`; savePrefs(); draw(); };
+    const link = (id, name, status, todo) => h("button", { type: "button", onclick: () => go(id), "aria-current": view === id && "page" }, h("strong", {}, name), h("span", { class: todo ? "todo" : "" }, status));
+    side.replaceChildren(
+      h("h1", {}, "Treasurer's report"),
+      h("div", { class: "month" }, h("span", { id: "month-label" }, "Report month"), h("div", {},
+        h("select", { "aria-labelledby": "month-label", onchange: (e) => pick(year, e.target.value) }, Core.MONTHS.map((name, i) => { const v = String(i + 1).padStart(2, "0"); return h("option", { value: v, selected: v === m.slice(5) }, name); })),
+        h("select", { "aria-label": "Report year", onchange: (e) => pick(e.target.value, m.slice(5)) }, [...years].sort().map((y) => h("option", { value: y, selected: y === year }, String(y)))))),
+      h("nav", { "aria-label": "Steps" },
+        link("import", "Import from Simplifi", latest ? `Up to ${Core.monthName(latest)}` : "Nothing imported yet", !latest),
+        link("categories", "Match categories", unmatched ? `${unmatched} to match` : state.transactions.length ? "All matched" : "After your first import", unmatched > 0),
+        link("balances", "Enter balances", balanceStatus, !entered || missed.length > 0),
+        link("report", "Report", "Check, print or save"),
+        link("setup", "Setup and backup", prefs.unsaved ? "Changes not backed up" : "Lines, accounts, backup", prefs.unsaved)));
+  }
+
+  function showTransactions(title, list) {
+    const total = list.reduce((s, t) => s + t.cents, 0);
+    const sorted = [...list].sort((a, b) => (a.date < b.date ? 1 : -1));
+    modal.replaceChildren(h("div", { class: "stack" },
+      h("div", { class: "head" }, h("h2", {}, title), button("Close", () => modal.close())),
+      h("p", {}, `${plural(list.length, "transaction")}, total ${Core.money(total)}`),
+      h("div", { class: "scroll" }, h("table", { class: "data" },
+        h("thead", {}, h("tr", {}, ["Date", "Payee", "Category", "Account", "Tags"].map((t) => h("th", { scope: "col" }, t)), h("th", { scope: "col", class: "num" }, "Amount"))),
+        h("tbody", {}, sorted.map((t) => h("tr", {}, h("td", {}, t.date), h("td", {}, t.payee), h("td", {}, t.category), h("td", {}, t.account), h("td", {}, t.tags), h("td", { class: "num" }, Core.money(t.cents)))))))));
+    modal.showModal();
+  }
+
+  // ---- Report ----
+
+  const isEmpty = () => !state.transactions.length && !Object.keys(state.knownReports).length && !Object.keys(state.balances).length;
+
+  function reportView() {
+    const m = month(), report = Core.buildReport(state, m), sheet = Core.balanceSheet(state, m);
+    const out = [h("div", { class: "head no-print" }, h("h2", {}, `${report.title} report`), h("div", { class: "row" },
+      button("Save as Word", saveWord), button("Print or save as PDF", printReport, "main")))];
+    const say = (...n) => out.push(h("div", { class: "no-print" }, notice(...n)));
+
+    if (isEmpty()) {
+      out.push(h("div", { class: "panel stack no-print" }, h("h3", {}, "Start here"),
+        h("p", { class: "lede" }, "If you were given a starter file, open it first. It fills in your church's name, accounts and October 2026 figures. Then import your transactions from Simplifi."),
+        h("div", { class: "row" }, button("Open a starter or backup file", restore, "main"), button("Import from Simplifi", () => go("import")))));
+    }
+    if (report.source === "known") say("", `These figures were typed from your Word report. Once you import from Simplifi, the app works them out from your transactions and checks them against these.`);
+    if (report.draft) say("bad", h("strong", {}, "This report is a draft. "), `${plural(report.unmatched.count, "transaction")} adding up to ${Core.money(report.unmatched.cents)} ${report.unmatched.count === 1 ? "is" : "are"} not on any report line. `, h("button", { type: "button", class: "link", onclick: () => go("categories") }, "Match categories"));
+    const notes = Core.dataNotes(state, m);
+    if (!sheet.entered && !isEmpty()) notes.push(`No balances have been entered for ${Core.monthName(m)}.`);
+    else if (sheet.missed.length) notes.push(`These accounts had a balance last time but are blank now: ${sheet.missed.join(", ")}.`);
+    if (notes.length) say("", h("strong", {}, "Before you share this"), h("ul", {}, notes.map((n) => h("li", {}, n))));
+    if (report.source === "transactions" && state.knownReports[m]) out.push(comparison(m));
+
+    out.push(h("div", { class: "paper" }, statement(report), balanceTable(sheet)));
+    return out;
+  }
+
+  function comparison(m) {
+    const diffs = Core.compareWithKnown(state, m);
+    if (!diffs.length) return h("div", { class: "no-print" }, notice("good", h("strong", {}, "Every figure matches your Word report for this month.")));
+    return h("details", { class: "notice no-print", open: true },
+      h("summary", {}, h("strong", {}, `${plural(diffs.length, "figure differs", "figures differ")} from your Word report`)),
+      h("p", {}, "A category may be matched to the wrong line, or something may have changed in Simplifi since the report was typed."),
+      h("div", { class: "scroll" }, h("table", { class: "data" },
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Line"), h("th", { scope: "col" }, "Column"), ["From Simplifi", "Word report", "Difference"].map((t) => h("th", { scope: "col", class: "num" }, t)))),
+        h("tbody", {}, diffs.map((d) => h("tr", {}, h("td", {}, `${d.label} (${SECTION_NAMES[d.section]})`), h("td", {}, d.columnTitle), [d.imported, d.known, d.imported - d.known].map((v) => h("td", { class: "num" }, Core.money(v)))))))));
+  }
+
+  function statement(report) {
+    const m = report.month;
+    const figure = (r, v, i) => {
+      if (r.type === "line" && !v) return "";
+      if (r.type !== "line" || report.source === "known") return Core.money(v);
+      return h("button", { type: "button", title: "See the transactions", "aria-label": `${r.label}, ${report.columns[i]}, ${Core.money(v)}. See the transactions.`, onclick: () => showTransactions(`${Core.fullName(state.lines, r.lineId)}, ${report.columns[i]}`, Core.behind(state, m, r.lineId, i)) }, Core.money(v));
+    };
+    const tr = (r) => {
+      const kind = ["line", "heading", "blank"].includes(r.type) ? "" : "bold";
+      const attrs = { class: `${r.type} ${kind} l${r.level} ${r.newPage ? "new-page" : ""}` };
+      if (r.type === "blank") return h("tr", attrs, h("td", { colspan: 6 }));
+      const values = r.values || [null, null, null, null, null];
+      return h("tr", attrs, h("th", { scope: "row" }, r.label), values.map((v, i) => h("td", { class: i === 3 ? "last-year" : "" }, v === null ? "" : figure(r, v, i))));
+    };
+    return h("table", { class: "sheet" },
+      h("caption", {}, state.churchName && [state.churchName, h("br")], "Income and Expense Statement", h("br"), report.title,
+        report.draft && h("div", { class: "draft" }, `DRAFT: ${Core.money(report.unmatched.cents)} is not yet on a report line`)),
+      h("thead", {}, h("tr", {}, h("td"), report.columns.map((c, i) => h("th", { scope: "col", class: i === 3 ? "last-year" : "" }, c)))),
+      h("tbody", {}, report.rows.map(tr)));
+  }
+
+  function balanceTable(sheet) {
+    return h("table", { class: "sheet balance" },
+      h("caption", {}, state.churchName && [state.churchName, h("br")], "Balance Sheet", h("br"), `As of ${sheet.asOf}`),
+      h("tbody", {}, sheet.rows.map((r) => h("tr", { class: `l${r.level - 1}` }, h("th", { scope: "row" }, r.label), h("td", {}, r.cents === null ? "" : Core.money(r.cents)))),
+        h("tr", { class: "total l2" }, h("th", { scope: "row" }, "TOTAL"), h("td", {}, Core.money(sheet.total)))));
+  }
+
+  const reportName = () => `${Core.monthName(month())} Reports`;
+  function printReport() {
+    const title = document.title;
+    document.title = reportName(); // Becomes the suggested name of a saved PDF.
+    addEventListener("afterprint", () => (document.title = title), { once: true });
+    window.print();
+  }
+  function saveWord() {
+    const bytes = Docx.build(Core.buildReport(state, month()), Core.balanceSheet(state, month()), state.churchName);
+    download(`${reportName()}.docx`, bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    toast(`Saved "${reportName()}.docx" to your downloads.`);
+  }
+
+  // ---- Import ----
+
+  let incoming = null; // The file being imported: { name, rows, headerAt, cols, confirmed, removeMissing }
+
+  function decode(buffer) {
+    const b = new Uint8Array(buffer);
+    if (b[0] === 0x50 && b[1] === 0x4b) throw new Error("This is an Excel workbook. Choose the CSV file that Simplifi saved, or open this one in Excel and save it as CSV.");
+    if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(b);
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return new TextDecoder("windows-1252").decode(b); }
+  }
+
+  async function takeFile(file) {
+    try {
+      const rows = Core.parseCsv(decode(await file.arrayBuffer()));
+      const headerAt = Core.findHeader(rows);
+      if (rows.length < headerAt + 2) throw new Error("There are no transactions in this file.");
+      const signature = rows[headerAt].join("|");
+      const remembered = state.columns && state.columns.signature === signature;
+      incoming = { name: file.name, rows, headerAt, signature, cols: remembered ? { ...state.columns.cols } : Core.guessColumns(rows[headerAt]), confirmed: remembered, removeMissing: false };
+    } catch (error) {
+      incoming = { name: file.name, error: error.message };
+    }
+    draw();
+  }
+
+  function importView() {
+    const out = [h("h2", {}, "Import from Simplifi")];
+    if (incoming && !incoming.error) return [...out, ...(incoming.confirmed ? checkImport() : chooseColumns())];
+    if (incoming) out.push(notice("bad", h("strong", {}, `"${incoming.name}" couldn't be imported. `), incoming.error));
+    const choose = () => pickFile(".csv,.tsv,.txt,text/csv", takeFile);
+    const over = (on) => (e) => { e.preventDefault(); e.currentTarget.classList.toggle("over", on); };
+    out.push(
+      h("div", { class: "drop", ondragover: over(true), ondragleave: over(false), ondrop: (e) => { over(false)(e); if (e.dataTransfer.files[0]) takeFile(e.dataTransfer.files[0]); } },
+        h("p", {}, "Drag the CSV file from Simplifi here, or choose it from your computer."), button("Choose the CSV file", choose, "main")),
+      h("div", { class: "panel stack" }, h("h3", {}, "How to get the file from Simplifi"),
+        h("ol", { class: "steps" },
+          h("li", {}, "Open Simplifi in your web browser. The phone app can't export."),
+          h("li", {}, "Go to Transactions and choose your church accounts."),
+          h("li", {}, "Click the gear icon at the right of the column headings and turn on \"Show split transactions\"."),
+          h("li", {}, `Filter the dates from January 1, ${+month().slice(0, 4) - 1} to the end of the report month.`),
+          h("li", {}, "Open the three-dot menu next to Filter and choose \"Export to CSV\".")),
+        h("p", { class: "lede soft" }, "Export the whole period every time. The new file replaces what was saved for those dates, so corrections you made in Simplifi come through and nothing is counted twice.")));
+    if (state.transactions.length) out.push(h("p", { class: "soft" }, `${plural(state.transactions.length, "transaction")} saved, from ${state.transactions[0].date} to ${state.transactions[state.transactions.length - 1].date}.`));
+    return out;
+  }
+
+  const cancelImport = () => { incoming = null; draw(); };
+
+  function chooseColumns() {
+    const { rows, headerAt, cols } = incoming, header = rows[headerAt];
+    const ready = () => NEEDED.every((f) => cols[f] >= 0);
+    const next = button("Continue", () => { incoming.confirmed = true; draw(); }, "main", { disabled: !ready() });
+    return [
+      h("p", { class: "lede" }, `Check that each item below is paired with the right column in "${incoming.name}". The app will remember this for next time.`),
+      h("div", { class: "panel stack" },
+        h("div", { class: "columns-grid" }, FIELDS.map(([field, name]) => h("label", { class: "field" }, name + (NEEDED.includes(field) ? "" : " (optional)"),
+          h("select", { onchange: (e) => { cols[field] = +e.target.value; next.disabled = !ready(); } },
+            h("option", { value: -1, selected: cols[field] < 0 }, NEEDED.includes(field) ? "Choose a column" : "Not in this file"),
+            header.map((c, i) => h("option", { value: i, selected: cols[field] === i }, c || `Column ${i + 1}`)))))),
+        h("h3", {}, "The first rows of your file"),
+        h("div", { class: "scroll" }, h("table", { class: "data small" }, h("thead", {}, h("tr", {}, header.map((c) => h("th", { scope: "col" }, c)))),
+          h("tbody", {}, rows.slice(headerAt + 1, headerAt + 7).map((r) => h("tr", {}, header.map((_, i) => h("td", {}, r[i] || "")))))))),
+      h("div", { class: "row" }, next, button("Cancel", cancelImport)),
+    ];
+  }
+
+  function checkImport() {
+    const { transactions, problems } = Core.readTransactions(incoming.rows, incoming.headerAt, incoming.cols);
+    const change = button("Change columns", () => { incoming.confirmed = false; draw(); });
+    const trouble = problems.length > 0 && h("details", { class: "notice bad", open: true },
+      h("summary", {}, h("strong", {}, `${plural(problems.length, "row needs", "rows need")} a look`)),
+      h("p", {}, "Fix these in Simplifi and export again if you can. Any row that couldn't be read will not be imported."),
+      h("ul", {}, problems.slice(0, 100).map((p) => h("li", {}, `Row ${p.row}: ${p.reason} `, h("span", { class: "small" }, `(${p.text})`)))),
+      problems.length > 100 && h("p", {}, `And ${problems.length - 100} more.`));
+    if (!transactions.length) return [notice("bad", "No transactions could be read. The columns may be paired wrongly."), trouble, h("div", { class: "row" }, change, button("Cancel", cancelImport))];
+
+    const plan = Core.planImport(state.transactions, transactions);
+    const byMonth = new Map();
+    for (const t of transactions) {
+      const m = byMonth.get(t.date.slice(0, 7)) || { count: 0, in: 0, out: 0 };
+      m.count++;
+      m[t.cents > 0 ? "in" : "out"] += t.cents;
+      byMonth.set(t.date.slice(0, 7), m);
+    }
+    const finish = () => {
+      const before = state.transactions, columns = state.columns;
+      state.transactions = Core.applyImport(before, transactions, incoming.removeMissing);
+      state.columns = { signature: incoming.signature, cols: incoming.cols };
+      if (!save()) { state.transactions = before; state.columns = columns; return; }
+      prefs.month = plan.to.slice(0, 7);
+      savePrefs();
+      incoming = null;
+      toast(`${plural(transactions.length, "transaction")} imported.`);
+      go(Core.groups(state).some((g) => !g.match) ? "categories" : "report");
+    };
+    return [
+      h("p", { class: "lede" }, `"${incoming.name}" has ${plural(transactions.length, "transaction")} from ${plan.from} to ${plan.to}.`,
+        plan.replaced ? ` They will replace the ${plural(plan.replaced, "transaction")} already saved for those dates.` : "", plan.kept ? ` ${plural(plan.kept, "transaction")} from other dates will be kept.` : ""),
+      trouble,
+      plan.missingAccounts.length > 0 && h("div", { class: "notice" }, h("strong", {}, "Some saved accounts aren't in this file: "), plan.missingAccounts.map((a) => `${a.account} (${a.count})`).join(", "), ". If you renamed one in Simplifi, remove the old copy so it isn't counted twice.",
+        h("div", {}, h("label", {}, h("input", { type: "checkbox", checked: incoming.removeMissing, onchange: (e) => (incoming.removeMissing = e.target.checked) }), " Remove the saved transactions for these accounts and dates"))),
+      h("div", { class: "row" }, button("Import these transactions", finish, "main"), change, button("Cancel", cancelImport)),
+      h("div", { class: "panel" }, h("table", { class: "data" }, h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Month"), ["Transactions", "Money in", "Money out"].map((t) => h("th", { scope: "col", class: "num" }, t)))),
+        h("tbody", {}, [...byMonth].sort().reverse().map(([m, v]) => h("tr", {}, h("td", {}, Core.monthName(m)), h("td", { class: "num" }, String(v.count)), h("td", { class: "num" }, Core.money(v.in)), h("td", { class: "num" }, Core.money(v.out))))))),
+    ];
+  }
+
+  // ---- Match categories ----
+
+  function lineOptions(chosen, empty) {
+    const bySection = Core.SECTIONS.map((s) => h("optgroup", { label: SECTION_NAMES[s] }, state.lines.filter((l) => l.section === s && !l.heading).map((l) =>
+      h("option", { value: l.id, selected: l.id === chosen }, Core.fullName(state.lines, l.id)))));
+    return [h("option", { value: "" }, empty), ...bySection];
+  }
+
+  function changeSplit(to) {
+    const before = state.matches[state.splitBy] || {};
+    state.splitBy = to;
+    // Transactions without a tag keep the match their category already had.
+    for (const g of Core.groups(state)) if (!g.match && !g.split && before[g.key]) Core.setMatch(state, g.key, before[g.key]);
+    save();
+    draw();
+  }
+
+  function categoriesView() {
+    const out = [h("h2", {}, "Match categories to report lines")];
+    if (!state.transactions.length) return [...out, h("p", { class: "lede" }, "After you import from Simplifi, each of your categories appears here so you can choose its line on the report. You only do this once for each category."), h("div", {}, button("Import from Simplifi", () => go("import"), "main"))];
+
+    const groups = Core.groups(state), todo = groups.filter((g) => !g.match);
+    const suggestions = todo.map((g) => [g, Core.suggest(g, state.lines)]).filter(([, id]) => id);
+    const nameOf = (id) => {
+      const line = state.lines.find((l) => l.id === id);
+      return line ? `${SECTION_NAMES[line.section]}, ${Core.fullName(state.lines, id)}` : "Leave off the report";
+    };
+    const suggested = new Map(suggestions.map(([g, id]) => [g.key, id]));
+    // A category whose line was removed starts out without a match even though one is stored.
+    const placed = new Set(groups.filter((g) => g.match).map((g) => g.key));
+    const stillToMatch = (g) => !placed.has(g.key);
+    const accept = () => { for (const [g, id] of suggestions) if (stillToMatch(g)) Core.setMatch(state, g.key, id); save(); draw(); };
+    const progress = () => {
+      const left = groups.filter(stillToMatch), ready = left.filter((g) => suggested.has(g.key)).length;
+      if (!left.length) return notice("good", h("strong", {}, "Every category has a place. "), h("button", { type: "button", class: "link", onclick: () => go("report") }, "See the report"));
+      return notice("", h("strong", {}, `${plural(left.length, "category", "categories")} to match. `), ready ? `The app has a suggestion for ${ready}. Look them over in the list before you accept them.` : "",
+        ready > 0 && h("div", { class: "row" }, button(`Accept ${plural(ready, "suggestion")}`, accept)));
+    };
+    let banner = progress();
+    const match = (g, value) => {
+      Core.setMatch(state, g.key, value);
+      save();
+      placed[value ? "add" : "delete"](g.key);
+      const next = progress();
+      banner.replaceWith(next);
+      banner = next;
+    };
+
+    out.push(
+      h("p", { class: "lede" }, "Choose where each Simplifi category belongs. Leave off transfers between your own accounts and credit card payments, so that money isn't counted twice."),
+      h("label", { class: "field" }, "What tells Reading Room money apart from church money in Simplifi?",
+        h("select", { onchange: (e) => changeSplit(e.target.value) }, [["category", "The category alone"], ["tags", "The tag"], ["account", "The account"]].map(([v, t]) => h("option", { value: v, selected: state.splitBy === v }, t)))),
+      banner);
+
+    const splitName = { tags: "Tag", account: "Account" }[state.splitBy];
+    const tr = (g) => {
+      const name = g.category || "(no category)";
+      const row = h("tr", { class: g.match ? "" : "todo" },
+        h("td", {}, name), splitName && h("td", {}, g.split || h("span", { class: "soft" }, "none")),
+        h("td", { class: "num" }, h("button", { type: "button", class: "link", "aria-label": `See ${plural(g.count, "transaction")} in ${name}`, onclick: () => showTransactions(name, g.transactions) }, String(g.count))),
+        h("td", { class: "num" }, Core.money(g.cents)),
+        h("td", {}, h("select", { "aria-label": `Report line for ${name} ${g.split}`, onchange: (e) => { match(g, e.target.value); row.className = e.target.value ? "" : "todo"; drawSide(); } },
+          lineOptions(g.match, "Choose a line"), h("option", { value: Core.LEAVE_OFF, selected: g.match === Core.LEAVE_OFF }, "Leave off the report")),
+          suggested.has(g.key) && h("div", { class: "small" }, `Suggested: ${nameOf(suggested.get(g.key))}`)));
+      return row;
+    };
+    out.push(h("div", { class: "panel scroll" }, h("table", { class: "data matches" },
+      h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Simplifi category"), splitName && h("th", { scope: "col" }, splitName), h("th", { scope: "col", class: "num" }, "Transactions"), h("th", { scope: "col", class: "num" }, "Total"), h("th", { scope: "col" }, "Report line"))),
+      h("tbody", {}, [...todo, ...groups.filter((g) => g.match)].map(tr)))));
+    return out;
+  }
+
+  // ---- Balances ----
+
+  // A box for an amount. Calls onchange with cents, or null when emptied.
+  function moneyInput(cents, label, onchange) {
+    return h("input", { type: "text", inputmode: "decimal", class: "num", size: 14, value: typed(cents), "aria-label": label, onchange: (e) => {
+      const text = e.target.value.trim(), value = text ? Core.parseMoney(text) : null;
+      const bad = text !== "" && value === null;
+      e.target.classList.toggle("bad", bad);
+      e.target.setAttribute("aria-invalid", bad);
+      if (bad) { toast(`"${text}" isn't an amount. Type it like 1,234.56.`); return; }
+      e.target.value = typed(value);
+      onchange(value);
+    } });
+  }
+
+  function balancesView() {
+    const m = month(), earlier = Object.keys(state.balances).filter((x) => x < m).sort().pop();
+    const total = h("td", { class: "num" });
+    const showTotal = () => (total.textContent = Core.money(Core.balanceSheet(state, m).total));
+    showTotal();
+    const set = (id) => (cents) => {
+      const saved = (state.balances[m] ||= {});
+      if (cents === null) delete saved[id]; else saved[id] = cents;
+      if (!Object.keys(saved).length) delete state.balances[m];
+      save(); showTotal(); drawSide();
+    };
+    return [
+      h("h2", {}, `Balances for ${Core.monthName(m)}`),
+      h("p", { class: "lede" }, "Type each balance from its month-end statement. Leave an account blank if you don't want an amount shown. Each amount is saved as you go."),
+      h("div", { class: "panel scroll" }, h("table", { class: "data" },
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Account"), h("th", { scope: "col", class: "num" }, "Balance"), h("th", { scope: "col", class: "num" }, earlier ? Core.monthName(earlier) : ""))),
+        h("tbody", {}, Core.balanceSheet(state, m).rows.map((r) => h("tr", {}, h("td", {}, r.level === 2 ? "\u2003" : "", r.label),
+          h("td", { class: "num" }, !r.heading && moneyInput(r.cents, `${r.label} balance`, set(r.id))),
+          h("td", { class: "num soft" }, earlier && state.balances[earlier][r.id] != null ? Core.money(state.balances[earlier][r.id]) : ""))),
+          h("tr", {}, h("td", {}, h("strong", {}, "Total")), total, h("td"))))),
+      h("div", { class: "row" }, button("See the report", () => go("report"), "main"), button("Change the accounts", () => go("setup"))),
+    ];
+  }
+
+  // ---- Setup and backup ----
+
+  const backupName = () => { const d = new Date(); return `Treasurer Report backup ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}.json`; };
+  function backUp() {
+    download(backupName(), Core.writeBackup(state), "application/json");
+    prefs.unsaved = false;
+    savePrefs();
+    toast(`Saved "${backupName()}" to your downloads.`);
+    draw();
+  }
+  function restore() {
+    pickFile(".json,application/json", async (file) => {
+      try {
+        const next = Core.readBackup(await file.text());
+        if (!isEmpty() && !confirm(`Replace everything in the app with "${file.name}"? What's here now will be gone unless you've backed it up.`)) return;
+        state = next;
+        damaged = null;
+        if (!save()) return;
+        prefs = { unsaved: false };
+        savePrefs();
+        toast(`Opened "${file.name}".`);
+        go("report");
+      } catch (error) { alert(`"${file.name}" couldn't be opened. ${error.message}`); }
+    });
+  }
+
+  // Edits an ordered list of report lines or accounts. `blocked` says why one can't be removed.
+  function listEditor(list, section, blocked) {
+    const mine = () => list.filter((x) => !section || x.section === section);
+    const changed = () => { save(); draw(); };
+    const move = (item, by) => {
+      const near = mine(), other = near[near.indexOf(item) + by];
+      const a = list.indexOf(item), b = list.indexOf(other);
+      [list[a], list[b]] = [other, item];
+      changed();
+    };
+    const remove = (item) => {
+      const why = blocked(item);
+      if (why) { alert(why); return; }
+      if (confirm(`Remove "${item.label}"?`)) { list.splice(list.indexOf(item), 1); changed(); }
+    };
+    const add = (level, heading) => {
+      const item = { id: newId(), label: heading ? "New heading" : "New line", level, heading, ...(section && { section }) };
+      const last = mine().pop();
+      list.splice(last ? list.indexOf(last) + 1 : list.length, 0, item);
+      changed();
+      const box = document.getElementById(item.id);
+      if (box) { box.focus(); box.select(); }
+    };
+    return h("div", { class: "stack" },
+      h("table", { class: "data" }, h("tbody", {}, mine().map((item, i, all) => h("tr", {},
+        h("td", {}, item.level === 2 ? "\u2003\u2003" : "", h("input", { id: item.id, type: "text", size: 32, value: item.label, "aria-label": "Name", onchange: (e) => { const v = e.target.value.trim(); if (v) { item.label = v; save(); drawSide(); } else e.target.value = item.label; } }), item.heading && h("span", { class: "soft small" }, " heading")),
+        h("td", {}, h("div", { class: "row" },
+          button("Up", () => move(item, -1), "tiny", { disabled: i === 0, "aria-label": `Move ${item.label} up` }),
+          button("Down", () => move(item, 1), "tiny", { disabled: i === all.length - 1, "aria-label": `Move ${item.label} down` }),
+          button("Remove", () => remove(item), "tiny", { "aria-label": `Remove ${item.label}` }))))))),
+      h("div", { class: "row" }, button("Add line", () => add(1, false), "tiny"), button("Add indented line", () => add(2, false), "tiny"), button("Add heading", () => add(1, true), "tiny")));
+  }
+
+  function lineBlocked(line) {
+    const used = Object.values(state.matches).some((m) => Object.values(m).includes(line.id));
+    if (used) return `"${line.label}" has Simplifi categories matched to it. Match them to another line first.`;
+    if (state.entries.some((e) => e.lineId === line.id)) return `"${line.label}" has typed-in amounts. Remove them first.`;
+    if (Object.values(state.knownReports).some((k) => k[line.id])) return `"${line.label}" has figures in your typed Word report, so it can't be removed. You can rename it or move it.`;
+    return "";
+  }
+  const accountBlocked = (a) => {
+    const used = Object.keys(state.balances).filter((m) => state.balances[m][a.id] != null).sort();
+    return used.length ? `"${a.label}" has balances saved for ${used.map(Core.monthName).join(", ")}. Removing it would change those reports. Clear the balances first if you're sure.` : "";
+  };
+
+  function entriesPanel() {
+    const draft = { month: month(), lineId: "", cents: null, note: "" };
+    const labelOf = (id) => Core.fullName(state.lines, id);
+    const add = () => {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(draft.month)) return toast("Type the month like 2026-10.");
+      if (!draft.lineId) return toast("Choose a report line.");
+      if (!draft.cents) return toast("Type an amount.");
+      state.entries.push({ id: newId(), ...draft });
+      save(); draw();
+    };
+    return h("details", { class: "panel" }, h("summary", {}, h("strong", {}, "Amounts that aren't in Simplifi")),
+      h("div", { class: "stack" },
+        h("p", { class: "lede" }, "Use this for months before you started with Simplifi, or for income in an account Simplifi doesn't follow. The amount is added to its line on the report."),
+        state.entries.length > 0 && h("table", { class: "data" }, h("tbody", {}, state.entries.map((e) => h("tr", {}, h("td", {}, Core.monthName(e.month)), h("td", {}, labelOf(e.lineId)), h("td", {}, e.note), h("td", { class: "num" }, Core.money(e.cents)),
+          h("td", {}, button("Remove", () => { state.entries = state.entries.filter((x) => x !== e); save(); draw(); }, "tiny")))))),
+        h("div", { class: "columns-grid" },
+          h("label", { class: "field" }, "Month (like 2026-10)", h("input", { type: "text", value: draft.month, onchange: (e) => (draft.month = e.target.value.trim()) })),
+          h("label", { class: "field" }, "Report line", h("select", { onchange: (e) => (draft.lineId = e.target.value) }, lineOptions("", "Choose a line"))),
+          h("label", { class: "field" }, "Amount", moneyInput(null, "Amount", (c) => (draft.cents = c))),
+          h("label", { class: "field" }, "Note", h("input", { type: "text", onchange: (e) => (draft.note = e.target.value.trim()) }))),
+        h("div", {}, button("Add amount", add))));
+  }
+
+  // Remembers which parts of Setup are open, since the page redraws after each change.
+  const open = new Set();
+  const fold = (title, ...body) => h("details", { class: "panel", open: open.has(title), ontoggle: (e) => (e.target.open ? open.add(title) : open.delete(title)) }, h("summary", {}, h("strong", {}, title)), h("div", { class: "stack" }, ...body));
+
+  function setupView() {
+    return [
+      h("h2", {}, "Setup and backup"),
+      h("div", { class: "panel stack" }, h("h3", {}, "Backup"),
+        h("p", { class: "lede" }, "Your data is kept only in this browser on this computer. Clearing the browser's data would erase it, so save a backup each month and keep it somewhere safe."),
+        h("div", { class: "row" }, button("Save a backup", backUp, "main"), button("Open a starter or backup file", restore))),
+      h("div", { class: "panel" }, h("label", { class: "field" }, "Church name, as printed on the report", h("input", { type: "text", value: state.churchName, onchange: (e) => { state.churchName = e.target.value.trim(); save(); } }))),
+      ...Core.SECTIONS.map((s) => fold(`Report lines: ${SECTION_NAMES[s]}`, listEditor(state.lines, s, lineBlocked))),
+      fold("Balance sheet accounts", listEditor(state.accounts, null, accountBlocked)),
+      entriesPanel(),
+      h("div", {}, button("Erase everything", () => {
+        if (!confirm("Erase all transactions, matches and balances from this browser? This can't be undone. Save a backup first if you might need them.")) return;
+        localStorage.removeItem(STORE); localStorage.removeItem(PREFS);
+        load(); go("report");
+      }, "danger")),
+    ];
+  }
+
+  // ---- Start ----
+
+  const views = { report: reportView, import: importView, categories: categoriesView, balances: balancesView, setup: setupView };
+  document.getElementById("app").append(h("div", { class: "shell" }, h("div", { class: "side" }, side), main), modal, toastBox);
+  load();
+  draw();
+  if (damaged) {
+    alert("The saved data in this browser couldn't be read. A copy will be saved to your downloads now. Open your latest backup to carry on.");
+    download("Treasurer Report damaged data.json", damaged, "application/json");
+  }
+  // If the app is open in two tabs, show the latest changes in both.
+  addEventListener("storage", (e) => { if (e.key === STORE) { load(); draw(); } });
+  // A file dropped outside the box would otherwise replace the page.
+  for (const type of ["dragover", "drop"]) addEventListener(type, (e) => e.preventDefault());
+})();
+</script>
+</body>
+</html>
