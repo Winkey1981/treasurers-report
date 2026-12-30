@@ -84,6 +84,11 @@ table.data { border-collapse: collapse; width: 100%; }
 .data th { text-align: left; font-weight: 600; font-size: .9rem; color: var(--soft); border-bottom: 2px solid var(--rule); padding: .4rem .6rem; vertical-align: bottom; }
 .data td { padding: .5rem .6rem; border-bottom: 1px solid #dde4ea; vertical-align: middle; }
 .data .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.check { font-size: .9rem; color: var(--soft); max-width: 24rem; }
+.check:not(:empty) { margin-top: .35rem; }
+.check.ok { color: var(--good); font-weight: 600; }
+.check.off { color: var(--bad); }
+.data td select { max-width: 17rem; }
 .matches select { width: 17rem; }
 .data tr.todo td { background: #fff8e4; }
 .drop { border: 2px dashed #6f8597; background: #f3f7fa; border-radius: 8px; padding: 2rem; text-align: center; display: grid; gap: .75rem; justify-items: center; }
@@ -227,6 +232,7 @@ const Core = (() => {
   const daysIn = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
   const monthName = (month) => `${MONTHS[+month.slice(5) - 1]} ${month.slice(0, 4)}`;
   const dayName = (date) => `${MONTHS[+date.slice(5, 7) - 1]} ${+date.slice(8)}`;
+  const longDate = (date) => `${dayName(date)}, ${date.slice(0, 4)}`;
   const nextMonth = (month) => {
     const [y, m] = month.split("-").map(Number);
     return m === 12 ? `${y + 1}-01` : `${y}-${pad(m + 1)}`;
@@ -580,21 +586,83 @@ const Core = (() => {
     ];
   }
 
-  // Lines where the imported figures differ from a report that was typed by hand.
-  function compareWithKnown(state, month) {
-    const known = state.knownReports[month];
-    if (!known) return [];
+  // Lines whose figures now differ from ones recorded earlier: { lineId: [month, prior, last year's month, last year] }.
+  function compareFigures(state, month, recorded) {
     const { values } = lineValues(state, month);
     const titles = columnTitles(month);
     const out = [];
     for (const l of state.lines) {
       if (l.heading) continue;
-      const want = known[l.id] || [0, 0, 0, 0];
+      const want = recorded[l.id] || [0, 0, 0, 0];
       [0, 1, 3, 4].forEach((column, i) => {
-        if (values[l.id][column] !== want[i]) out.push({ lineId: l.id, section: l.section, label: fullName(state.lines, l.id), column, columnTitle: titles[column], imported: values[l.id][column], known: want[i] });
+        if (values[l.id][column] !== want[i]) out.push({ lineId: l.id, section: l.section, label: fullName(state.lines, l.id), column, columnTitle: titles[column], now: values[l.id][column], before: want[i] });
       });
     }
     return out;
+  }
+
+  // Differences from a report that was typed by hand.
+  const compareWithKnown = (state, month) => (state.knownReports[month] ? compareFigures(state, month, state.knownReports[month]) : []);
+
+  // ---- Finished months: a record of the figures the Board was given ----
+
+  function canFinish(state, month) {
+    const { source, unmatched } = lineValues(state, month);
+    return source === "transactions" && !unmatched.count && state.transactions.some((t) => t.date.startsWith(month));
+  }
+
+  function finishMonth(state, month, today) {
+    if (!canFinish(state, month)) throw new Error("This report isn't ready to be marked finished.");
+    const figures = {};
+    for (const [id, [cur, prior, , pyMonth, pyYear]] of Object.entries(lineValues(state, month).values)) {
+      if (cur || prior || pyMonth || pyYear) figures[id] = [cur, prior, pyMonth, pyYear];
+    }
+    state.finished[month] = { on: today, figures, balances: { ...state.balances[month] } };
+  }
+
+  function changesSinceFinished(state, month) {
+    const record = state.finished[month];
+    if (!record) return [];
+    const current = state.balances[month] || {};
+    const balances = [];
+    for (const id of new Set([...state.accounts.map((a) => a.id), ...Object.keys(record.balances)])) {
+      const now = current[id] ?? null, before = record.balances[id] ?? null;
+      if (now !== before) balances.push({ label: fullName(state.accounts, id) || "Removed account", columnTitle: "Balance", now, before });
+    }
+    return [...compareFigures(state, month, record.figures), ...balances];
+  }
+
+  // The latest finished month before this one whose figures have since changed.
+  function changedBefore(state, month) {
+    const first = `${+month.slice(0, 4) - 1}-01`;
+    for (const m of Object.keys(state.finished).filter((x) => x < month && x >= first).sort().reverse()) {
+      const count = changesSinceFinished(state, m).length;
+      if (count) return { month: m, count };
+    }
+    return null;
+  }
+
+  // ---- Checking balances against transactions ----
+
+  const simplifiAccounts = (state) => [...new Set(state.transactions.map((t) => t.account).filter(Boolean))].sort();
+
+  // For each account linked to Simplifi: last balance + every transaction since = this balance?
+  // Uses all of the account's transactions, matched or not, because all of them move the balance.
+  function balanceChecks(state, month) {
+    const imported = new Set(state.transactions.map((t) => t.date.slice(0, 7)));
+    return state.accounts.filter((a) => !a.heading && state.accountLinks[a.id]).map((a) => {
+      const link = state.accountLinks[a.id], actual = state.balances[month]?.[a.id] ?? null;
+      const since = Object.keys(state.balances).filter((m) => m < month && state.balances[m][a.id] != null).sort().pop();
+      const result = { id: a.id, label: a.label, link, since, actual };
+      if (actual === null) return { ...result, status: "blank" };
+      if (!since) return { ...result, status: "no-earlier" };
+      for (let m = nextMonth(since); m <= month; m = nextMonth(m)) if (!imported.has(m)) return { ...result, status: "no-transactions", missing: m };
+      if (!state.transactions.some((t) => t.account === link)) return { ...result, status: "no-account" };
+      const transactions = state.transactions.filter((t) => t.account === link && t.date.slice(0, 7) > since && t.date.slice(0, 7) <= month);
+      const opening = state.balances[since][a.id], activity = transactions.reduce((s, t) => s + t.cents, 0);
+      const expected = opening + activity, difference = actual - expected;
+      return { ...result, status: difference ? "off" : "ok", opening, activity, expected, difference, transactions };
+    });
   }
 
   // Plain-language cautions about the data behind a report.
@@ -636,6 +704,7 @@ const Core = (() => {
   const newState = () => copy({
     version: VERSION, churchName: "", lines: Layout.lines, accounts: Layout.accounts, balances: {}, knownReports: {},
     transactions: [], entries: [], matches: {}, splitBy: "category", columns: null,
+    finished: {}, accountLinks: {},
   });
 
   const writeBackup = (state) => JSON.stringify({ app: "treasurer-report", version: VERSION, state }, null, 1);
@@ -650,21 +719,25 @@ const Core = (() => {
     const object = (x) => x && typeof x === "object" && !Array.isArray(x);
     const month = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
     const row = (l) => object(l) && typeof l.id === "string" && typeof l.label === "string" && (l.level === 1 || l.level === 2);
+    const figures = (k) => object(k) && Object.values(k).every((v) => Array.isArray(v) && v.length === 4 && v.every(Number.isInteger));
     const ok = typeof s.churchName === "string"
       && Array.isArray(s.lines) && s.lines.every((l) => row(l) && SECTIONS.includes(l.section))
       && Array.isArray(s.accounts) && s.accounts.every(row)
       && Array.isArray(s.transactions) && s.transactions.every((t) => object(t) && parseDate(t.date) === t.date && Number.isInteger(t.cents) && ["category", "payee", "account", "tags"].every((f) => typeof t[f] === "string"))
       && Array.isArray(s.entries) && s.entries.every((e) => object(e) && month(e.month) && Number.isInteger(e.cents))
       && object(s.balances) && Object.entries(s.balances).every(([m, b]) => month(m) && object(b) && Object.values(b).every(Number.isInteger))
-      && object(s.knownReports) && Object.values(s.knownReports).every((k) => object(k) && Object.values(k).every((v) => Array.isArray(v) && v.length === 4 && v.every(Number.isInteger)))
+      && object(s.knownReports) && Object.values(s.knownReports).every(figures)
+      && object(s.finished) && Object.entries(s.finished).every(([m, f]) => month(m) && object(f) && typeof f.on === "string" && figures(f.figures) && object(f.balances) && Object.values(f.balances).every(Number.isInteger))
+      && object(s.accountLinks) && Object.values(s.accountLinks).every((x) => typeof x === "string")
       && object(s.matches) && ["category", "tags", "account"].includes(s.splitBy);
     if (!ok) refuse();
     return s;
   }
 
   return {
-    LEAVE_OFF, SECTIONS, MONTHS, money, monthName, parseCsv, parseMoney, parseDate, guessColumns, findHeader, readTransactions,
-    planImport, applyImport, groups, fullName, setMatch, suggest, buildReport, behind, compareWithKnown, dataNotes, balanceSheet,
+    LEAVE_OFF, SECTIONS, MONTHS, money, monthName, longDate, parseCsv, parseMoney, parseDate, guessColumns, findHeader, readTransactions,
+    planImport, applyImport, groups, fullName, setMatch, suggest, buildReport, behind, compareWithKnown, canFinish, finishMonth, changesSinceFinished, changedBefore,
+    simplifiAccounts, balanceChecks, dataNotes, balanceSheet,
     newState, writeBackup, readBackup,
   };
 })();
@@ -902,8 +975,9 @@ if (typeof document !== "undefined") (() => {
 
   function reportView() {
     const m = month(), report = Core.buildReport(state, m), sheet = Core.balanceSheet(state, m);
+    const finished = state.finished[m];
     const out = [h("div", { class: "head no-print" }, h("h2", {}, `${report.title} report`), h("div", { class: "row" },
-      button("Save as Word", saveWord), button("Print or save as PDF", printReport, "main")))];
+      !finished && Core.canFinish(state, m) && button("Mark as finished", () => finish(m)), button("Save as Word", saveWord), button("Print or save as PDF", printReport, "main")))];
     const say = (...n) => out.push(h("div", { class: "no-print" }, notice(...n)));
 
     if (isEmpty()) {
@@ -916,12 +990,47 @@ if (typeof document !== "undefined") (() => {
     const notes = Core.dataNotes(state, m);
     if (!sheet.entered && !isEmpty()) notes.push(`No balances have been entered for ${Core.monthName(m)}.`);
     else if (sheet.missed.length) notes.push(`These accounts had a balance last time but are blank now: ${sheet.missed.join(", ")}.`);
+    for (const c of Core.balanceChecks(state, m)) if (!["ok", "blank", "no-earlier"].includes(c.status)) notes.push(`${c.label}: ${checkText(c)}`);
+    const changed = Core.changedBefore(state, m);
+    if (changed) notes.push(h("span", {}, `${plural(changed.count, "figure has", "figures have")} changed in ${Core.monthName(changed.month)} since you marked it finished, so this report may not follow on from what the Board was given. `,
+      h("button", { type: "button", class: "link", onclick: () => { prefs.month = changed.month; savePrefs(); go("report"); } }, `See ${Core.monthName(changed.month)}`)));
     if (notes.length) say("", h("strong", {}, "Before you share this"), h("ul", {}, notes.map((n) => h("li", {}, n))));
-    if (report.source === "transactions" && state.knownReports[m]) out.push(comparison(m));
+    if (finished) out.push(finishedNotice(m));
+    else if (report.source === "transactions" && state.knownReports[m]) out.push(comparison(m));
 
     out.push(h("div", { class: "paper" }, statement(report), balanceTable(sheet)));
     return out;
   }
+
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+  function finish(m) {
+    Core.finishMonth(state, m, today());
+    save();
+    toast(`${Core.monthName(m)} is marked as finished.`);
+    draw();
+  }
+
+  // For a month marked finished: either nothing has changed, or what has.
+  function finishedNotice(m) {
+    const diffs = Core.changesSinceFinished(state, m), on = Core.longDate(state.finished[m].on);
+    const undo = button("Remove the finished mark", () => {
+      if (!confirm(`Remove the finished mark from ${Core.monthName(m)}? The app will forget the figures it recorded on ${on}.`)) return;
+      delete state.finished[m];
+      save(); draw();
+    }, "tiny");
+    if (!diffs.length) return h("div", { class: "no-print" }, notice("good", h("strong", {}, `Finished on ${on}. `), "Nothing has changed since. ", undo));
+    return h("details", { class: "notice no-print", open: true },
+      h("summary", {}, h("strong", {}, `${plural(diffs.length, "figure has", "figures have")} changed since you marked this finished on ${on}`)),
+      h("p", {}, "The report below shows the new figures. If the Board should know about the change, print it again or mention it with your next report."),
+      diffTable(diffs, "Now", "When finished"),
+      h("div", { class: "row" }, Core.canFinish(state, m) && button("Accept the new figures", () => finish(m), "tiny"), undo));
+  }
+
+  const diffTable = (diffs, nowTitle, beforeTitle) => h("div", { class: "scroll" }, h("table", { class: "data" },
+    h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Line"), h("th", { scope: "col" }, "Column"), [nowTitle, beforeTitle, "Difference"].map((t) => h("th", { scope: "col", class: "num" }, t)))),
+    h("tbody", {}, diffs.map((d) => h("tr", {}, h("td", {}, d.section ? `${d.label} (${SECTION_NAMES[d.section]})` : d.label), h("td", {}, d.columnTitle),
+      [d.now, d.before, d.now - d.before].map((v) => h("td", { class: "num" }, v === null ? "blank" : Core.money(v))))))));
 
   function comparison(m) {
     const diffs = Core.compareWithKnown(state, m);
@@ -929,9 +1038,7 @@ if (typeof document !== "undefined") (() => {
     return h("details", { class: "notice no-print", open: true },
       h("summary", {}, h("strong", {}, `${plural(diffs.length, "figure differs", "figures differ")} from your Word report`)),
       h("p", {}, "A category may be matched to the wrong line, or something may have changed in Simplifi since the report was typed."),
-      h("div", { class: "scroll" }, h("table", { class: "data" },
-        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Line"), h("th", { scope: "col" }, "Column"), ["From Simplifi", "Word report", "Difference"].map((t) => h("th", { scope: "col", class: "num" }, t)))),
-        h("tbody", {}, diffs.map((d) => h("tr", {}, h("td", {}, `${d.label} (${SECTION_NAMES[d.section]})`), h("td", {}, d.columnTitle), [d.imported, d.known, d.imported - d.known].map((v) => h("td", { class: "num" }, Core.money(v)))))))));
+      diffTable(diffs, "From Simplifi", "Word report"));
   }
 
   function statement(report) {
@@ -1169,6 +1276,19 @@ if (typeof document !== "undefined") (() => {
     } });
   }
 
+  // What a balance check found, in a sentence.
+  function checkText(c) {
+    const since = c.since && Core.monthName(c.since);
+    return {
+      blank: "",
+      "no-earlier": "There's no earlier balance to check against yet. The check starts next month.",
+      "no-transactions": `The balance can't be checked because ${c.missing && Core.monthName(c.missing)} hasn't been imported.`,
+      "no-account": `The balance can't be checked because no transactions are from "${c.link}". If you renamed it in Simplifi, choose the new name under Enter balances.`,
+      ok: `Matches your transactions since ${since}.`,
+      off: c.difference && `${Core.money(Math.abs(c.difference))} ${c.difference > 0 ? "more" : "less"} than expected. The ${since} balance of ${Core.money(c.opening)} plus ${Core.money(c.activity)} of transactions comes to ${Core.money(c.expected)}, not ${Core.money(c.actual)}.`,
+    }[c.status];
+  }
+
   function balancesView() {
     const m = month(), earlier = Object.keys(state.balances).filter((x) => x < m).sort().pop();
     const total = h("td", { class: "num" });
@@ -1178,19 +1298,41 @@ if (typeof document !== "undefined") (() => {
       const saved = (state.balances[m] ||= {});
       if (cents === null) delete saved[id]; else saved[id] = cents;
       if (!Object.keys(saved).length) delete state.balances[m];
-      save(); showTotal(); drawSide();
+      save(); showTotal(); drawSide(); showChecks();
     };
-    return [
+    const names = Core.simplifiAccounts(state), results = new Map();
+    const showChecks = () => {
+      const checks = new Map(Core.balanceChecks(state, m).map((c) => [c.id, c]));
+      for (const [id, cell] of results) {
+        const c = checks.get(id);
+        cell.className = c && c.status === "off" ? "check off" : c && c.status === "ok" ? "check ok" : "check";
+        cell.replaceChildren(...(c ? [checkText(c), c.status === "off" ? h("div", {}, "Look for a missing or repeated transaction, or a check the bank hadn't cleared by month end. ",
+          h("button", { type: "button", class: "link", onclick: () => showTransactions(`${c.label} since ${Core.monthName(c.since)}`, c.transactions) }, "See the transactions")) : ""] : []));
+      }
+    };
+    const link = (r) => {
+      const chosen = state.accountLinks[r.id] || "";
+      const options = chosen && !names.includes(chosen) ? [...names, chosen] : names;
+      const cell = h("div", { class: "check", role: "status" });
+      results.set(r.id, cell);
+      return [h("select", { "aria-label": `Simplifi account for ${r.label}`, onchange: (e) => { if (e.target.value) state.accountLinks[r.id] = e.target.value; else delete state.accountLinks[r.id]; save(); showChecks(); } },
+        h("option", { value: "" }, "Don't check"), options.map((n) => h("option", { value: n, selected: n === chosen }, n))), cell];
+    };
+    const view = [
       h("h2", {}, `Balances for ${Core.monthName(m)}`),
       h("p", { class: "lede" }, "Type each balance from its month-end statement. Leave an account blank if you don't want an amount shown. Each amount is saved as you go."),
+      names.length > 0 && h("p", { class: "lede" }, "To have the app check a bank balance, choose its account in Simplifi. You only do this once. It then adds the account's transactions to the last balance and tells you if the result is different. Investment accounts change with the market, so leave those as \"Don't check\"."),
       h("div", { class: "panel scroll" }, h("table", { class: "data" },
-        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Account"), h("th", { scope: "col", class: "num" }, "Balance"), h("th", { scope: "col", class: "num" }, earlier ? Core.monthName(earlier) : ""))),
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Account"), h("th", { scope: "col", class: "num" }, "Balance"), h("th", { scope: "col", class: "num" }, earlier ? Core.monthName(earlier) : ""), names.length > 0 && h("th", { scope: "col" }, "Check against Simplifi"))),
         h("tbody", {}, Core.balanceSheet(state, m).rows.map((r) => h("tr", {}, h("td", {}, r.level === 2 ? "\u2003" : "", r.label),
           h("td", { class: "num" }, !r.heading && moneyInput(r.cents, `${r.label} balance`, set(r.id))),
-          h("td", { class: "num soft" }, earlier && state.balances[earlier][r.id] != null ? Core.money(state.balances[earlier][r.id]) : ""))),
-          h("tr", {}, h("td", {}, h("strong", {}, "Total")), total, h("td"))))),
+          h("td", { class: "num soft" }, earlier && state.balances[earlier][r.id] != null ? Core.money(state.balances[earlier][r.id]) : ""),
+          names.length > 0 && h("td", {}, !r.heading && link(r)))),
+          h("tr", {}, h("td", {}, h("strong", {}, "Total")), total, h("td"), names.length > 0 && h("td"))))),
       h("div", { class: "row" }, button("See the report", () => go("report"), "main"), button("Change the accounts", () => go("setup"))),
-    ];
+    ].filter(Boolean);
+    showChecks();
+    return view;
   }
 
   // ---- Setup and backup ----
@@ -1257,6 +1399,8 @@ if (typeof document !== "undefined") (() => {
     if (used) return `"${line.label}" has Simplifi categories matched to it. Match them to another line first.`;
     if (state.entries.some((e) => e.lineId === line.id)) return `"${line.label}" has typed-in amounts. Remove them first.`;
     if (Object.values(state.knownReports).some((k) => k[line.id])) return `"${line.label}" has figures in your typed Word report, so it can't be removed. You can rename it or move it.`;
+    const finished = Object.keys(state.finished).filter((m) => state.finished[m].figures[line.id]).sort();
+    if (finished.length) return `"${line.label}" has figures in months you marked as finished (${finished.map(Core.monthName).join(", ")}), so it can't be removed. You can rename it or move it.`;
     return "";
   }
   const accountBlocked = (a) => {
