@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#234a6d">
+<link rel="manifest" href="manifest.webmanifest">
 <title>Treasurer's Report</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23234a6d'/%3E%3Cpath d='M8 9h16M8 15h16M8 21h9' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
 <style>:root {
@@ -925,6 +927,42 @@ if (typeof document !== "undefined") (() => {
   }
   const month = () => prefs.month || defaultMonth();
 
+  // ---- Installing ----
+
+  const VERSION = "68d0547";
+  const hosted = location.protocol !== "file:"; // The file version can't be installed.
+  const installed = () => matchMedia("(display-mode: standalone)").matches;
+  let installPrompt = null; // Set when the browser offers to install the app.
+
+  async function install() {
+    const prompt = installPrompt;
+    installPrompt = null; // It can only be used once.
+    await prompt.prompt();
+    draw();
+  }
+
+  function setUpInstall() {
+    if (!hosted || !("serviceWorker" in navigator)) return;
+    // If this fails, the app still works online, so there's nothing to tell the user.
+    navigator.serviceWorker.register("sw.js").catch((error) => console.warn("Offline use isn't available.", error));
+    addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; draw(); });
+    addEventListener("appinstalled", () => { installPrompt = null; protectData(); toast("Installed. You can open it from your Start menu."); draw(); });
+    if (installed()) protectData();
+  }
+
+  // Asks the browser not to clear the app's data to free up space. It doesn't stop someone
+  // clearing the browser's data themselves, so backups still matter.
+  function protectData() { navigator.storage?.persist?.().catch(() => {}); }
+
+  function installPanel() {
+    if (!hosted) return null;
+    return h("div", { class: "panel stack" }, h("h3", {}, "Install on this computer"),
+      installed() ? h("p", { class: "lede" }, "You're using the installed app. It opens without the internet and updates itself when you're online.")
+        : [h("p", { class: "lede" }, "Installing gives the app its own icon and window, and lets it open without the internet. It uses the same data you see here."),
+          installPrompt ? h("div", {}, button("Install the app", install, "main"))
+            : h("p", { class: "lede soft" }, "If it's already installed, open it from your Start menu. If not, open this page in Chrome or Edge and click the install icon at the right end of the address bar.")]);
+  }
+
   // ---- Page frame ----
 
   let view = "report";
@@ -954,7 +992,8 @@ if (typeof document !== "undefined") (() => {
         link("categories", "Match categories", unmatched ? `${unmatched} to match` : state.transactions.length ? "All matched" : "After your first import", unmatched > 0),
         link("balances", "Enter balances", balanceStatus, !entered || missed.length > 0),
         link("report", "Report", "Check, print or save"),
-        link("setup", "Setup and backup", prefs.unsaved ? "Changes not backed up" : "Lines, accounts, backup", prefs.unsaved)));
+        link("setup", "Setup and backup", prefs.unsaved ? "Changes not backed up" : "Lines, accounts, backup", prefs.unsaved)),
+      ...(installPrompt ? [button("Install the app", install)] : []));
   }
 
   function showTransactions(title, list) {
@@ -1441,6 +1480,7 @@ if (typeof document !== "undefined") (() => {
       h("div", { class: "panel stack" }, h("h3", {}, "Backup"),
         h("p", { class: "lede" }, "Your data is kept only in this browser on this computer. Clearing the browser's data would erase it, so save a backup each month and keep it somewhere safe."),
         h("div", { class: "row" }, button("Save a backup", backUp, "main"), button("Open a starter or backup file", restore))),
+      installPanel(),
       h("div", { class: "panel" }, h("label", { class: "field" }, "Church name, as printed on the report", h("input", { type: "text", value: state.churchName, onchange: (e) => { state.churchName = e.target.value.trim(); save(); } }))),
       ...Core.SECTIONS.map((s) => fold(`Report lines: ${SECTION_NAMES[s]}`, listEditor(state.lines, s, lineBlocked))),
       fold("Balance sheet accounts", listEditor(state.accounts, null, accountBlocked)),
@@ -1450,7 +1490,8 @@ if (typeof document !== "undefined") (() => {
         localStorage.removeItem(STORE); localStorage.removeItem(PREFS);
         load(); go("report");
       }, "danger")),
-    ];
+      h("p", { class: "soft small" }, `App version ${VERSION}`),
+    ].filter(Boolean);
   }
 
   // ---- Start ----
@@ -1458,6 +1499,7 @@ if (typeof document !== "undefined") (() => {
   const views = { report: reportView, import: importView, categories: categoriesView, balances: balancesView, setup: setupView };
   document.getElementById("app").append(h("div", { class: "shell" }, h("div", { class: "side" }, side), main), modal, toastBox);
   load();
+  setUpInstall();
   draw();
   if (damaged) {
     alert("The saved data in this browser couldn't be read. A copy will be saved to your downloads now. Open your latest backup to carry on.");
